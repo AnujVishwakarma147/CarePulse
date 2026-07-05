@@ -1,0 +1,204 @@
+import React, { useContext, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { AppContext } from '../context/AppContext'
+import { toast } from 'react-toastify'
+import RelatedDoctors from '../components/RelatedDoctors'
+import axios from 'axios'
+import { motion } from 'motion/react'
+import { HiBadgeCheck } from 'react-icons/hi'
+import { FiInfo, FiClock } from 'react-icons/fi'
+
+const Appointment = () => {
+  const { docId } = useParams()
+  const { doctors, currencySymbol, backendUrl, token } = useContext(AppContext)
+  const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+
+  const navigate = useNavigate()
+
+  const [docInfo, setDocInfo] = useState(null)
+  const [docSlots, setDocSlots] = useState([])
+  const [slotIndex, setSlotIndex] = useState(0)
+  const [slotTime, setSlotTime] = useState('')
+
+  const fetchDocInfo = async () => {
+    const docInfo = doctors.find(doc => doc._id === docId)
+    setDocInfo(docInfo)
+  }
+
+  const getAvailableSlots = async () => {
+    setDocSlots([])
+    let today = new Date()
+
+    for (let i = 0; i < 7; i++) {
+      let currentDate = new Date(today)
+      currentDate.setDate(today.getDate() + i)
+
+      let endTime = new Date()
+      endTime.setDate(today.getDate() + i)
+      endTime.setHours(21, 0, 0, 0)
+
+      if (today.getDate() === currentDate.getDate()) {
+        currentDate.setHours(currentDate.getHours() > 10 ? currentDate.getHours() + 1 : 10)
+        currentDate.setMinutes(currentDate.getMinutes() > 30 ? 30 : 0)
+      } else {
+        currentDate.setHours(10)
+        currentDate.setMinutes(0)
+      }
+      let timeSlots = []
+      while (currentDate < endTime) {
+        let formattedTime = currentDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+        let day = currentDate.getDate()
+        let month = currentDate.getMonth() + 1
+        let year = currentDate.getFullYear()
+
+        const slotDate = day + '-' + month + '-' + year
+        const slotTime = formattedTime
+
+        const bookedSlots = docInfo?.slots_booked || {}
+        const isSlotAvailable = bookedSlots[slotDate] && bookedSlots[slotDate].includes(slotTime) ? false : true
+        if (isSlotAvailable) {
+          timeSlots.push({
+            dateTime: new Date(currentDate),
+            time: formattedTime
+          })
+        }
+
+        currentDate.setMinutes(currentDate.getMinutes() + 30)
+      }
+      setDocSlots(prev => ([...prev, timeSlots]))
+    }
+  }
+
+  const bookAppointment = async () => {
+    if (!token) {
+      toast.warn('Login to book appointment')
+      return navigate('/login')
+    }
+
+    if (!slotTime) {
+      toast.error('Please select a time slot')
+      return
+    }
+
+    try {
+      const date = docSlots[slotIndex][0].dateTime
+
+      let day = date.getDate()
+      let month = date.getMonth() + 1
+      let year = date.getFullYear()
+
+      const slotDate = day + '-' + month + '-' + year
+      const { data } = await axios.post(backendUrl + '/api/user/book-appointment', { docId, slotDate, slotTime }, { headers: { token } })
+
+      if (data.success) {
+        toast.success(data.message)
+        navigate('/my-appointment')
+      } else {
+        toast.error(data.message)
+      }
+
+    } catch (error) {
+      console.log(error)
+      toast.error(error.message)
+    }
+  }
+
+  useEffect(() => {
+    fetchDocInfo()
+  }, [doctors, docId])
+
+  useEffect(() => {
+    if (docInfo) {
+      getAvailableSlots()
+    }
+  }, [docInfo])
+
+  return docInfo && (
+    <div className='py-8'>
+      {/* --------doctors details---------- */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className='flex flex-col sm:flex-row gap-4'
+      >
+        <div>
+          <img className='bg-bg-tint w-full sm:max-w-72 rounded-2xl card-shadow' src={docInfo.image} alt="" />
+        </div>
+
+        <div className='flex-1 border border-ink/5 rounded-2xl p-8 py-7 bg-white mx-2 sm:mx-0 -mt-16 sm:mt-0 card-shadow'>
+          {/* --------Doc Info -------- */}
+          <p className='flex items-center gap-2 font-display text-2xl text-ink'>
+            {docInfo.name}
+            <HiBadgeCheck className='text-primary text-xl' />
+          </p>
+          <div className='flex items-center gap-3 text-sm mt-2 text-muted'>
+            <p>{docInfo.degree} · {docInfo.speciality}</p>
+            <span className='py-1 px-3 bg-bg-tint text-primary-dark text-xs rounded-full font-mono'>{docInfo.experience}</span>
+          </div>
+
+          {/* --------Doctor About---------- */}
+          <div>
+            <p className='flex items-center gap-1.5 text-sm font-semibold text-ink mt-4'><FiInfo className='text-primary' /> About</p>
+            <p className='text-sm text-muted max-w-175 mt-1.5 leading-6'>{docInfo.about}</p>
+          </div>
+          <p className='text-ink font-medium mt-5'>
+            Appointment fee: <span className='font-display text-lg text-primary'>{currencySymbol}{docInfo.fees}</span>
+          </p>
+        </div>
+      </motion.div>
+
+      {/* --------- Booking slots---------- */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.5 }}
+        className='sm:ml-72 sm:pl-6 mt-10'
+      >
+        <p className='flex items-center gap-2 font-display text-xl text-ink'><FiClock className='text-primary' /> Booking slots</p>
+
+        <div className='flex gap-3 items-center w-full overflow-x-scroll mt-5 pb-1'>
+          {
+            docSlots.length > 0 && docSlots.map((item, index) => (
+              <div
+                onClick={() => setSlotIndex(index)}
+                className={`text-center py-4 min-w-16 rounded-2xl cursor-pointer transition-all duration-300 ${slotIndex === index ? 'bg-primary text-white card-shadow' : 'border border-ink/10 text-muted hover:border-primary/40'}`}
+                key={index}
+              >
+                <p className='text-xs font-mono uppercase'>{item[0] && daysOfWeek[item[0].dateTime.getDay()]}</p>
+                <p className='font-display text-lg mt-0.5'>{item[0] && item[0].dateTime.getDate()}</p>
+              </div>
+            ))
+          }
+        </div>
+
+        <div className='flex items-center gap-3 w-full overflow-x-scroll mt-5 pb-1'>
+          {docSlots.length > 0 && docSlots[slotIndex] && docSlots[slotIndex].map((item, index) => (
+            <p
+              onClick={() => setSlotTime(item.time)}
+              className={`text-sm font-medium shrink-0 px-5 py-2.5 rounded-full cursor-pointer transition-all duration-300 ${item.time === slotTime ? 'bg-primary text-white' : 'text-muted border border-ink/10 hover:border-primary/40'}`}
+              key={index}
+            >
+              {item.time.toLowerCase()}
+            </p>
+          ))}
+        </div>
+
+        <button
+          onClick={bookAppointment}
+          disabled={!slotTime}
+          className='bg-primary text-white text-sm font-semibold px-14 py-3.5 rounded-full my-8 hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300'
+        >
+          Book an appointment
+        </button>
+      </motion.div>
+
+      {/* ---------listing related doctors---------- */}
+      <RelatedDoctors docId={docId} speciality={docInfo.speciality} />
+    </div>
+  )
+}
+
+export default Appointment

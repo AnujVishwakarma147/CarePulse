@@ -1,0 +1,69 @@
+import React, { useContext } from "react";
+import { useNavigate } from "react-router-dom";
+import { AppContext } from "../context/AppContext";
+import { motion } from "motion/react";
+import { HiBadgeCheck } from "react-icons/hi";
+import { FiArrowRight } from "react-icons/fi";
+
+const container = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.05 } }
+};
+const item = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0 }
+};
+
+const TopDoctors = () => {
+
+  const navigate = useNavigate();
+
+  const { doctors } = useContext(AppContext)
+
+  return (
+    <div className="flex flex-col items-center gap-4 py-20 text-ink">
+      <span className='font-mono text-xs uppercase tracking-widest text-primary'>Our network</span>
+      <h1 className="font-display text-3xl md:text-4xl text-balance">Top doctors to book</h1>
+      <p className="sm:w-1/3 text-center text-sm text-muted">Simply browse through our extensive list of trusted doctors.</p>
+
+      <motion.div
+        variants={container}
+        initial='hidden'
+        whileInView='show'
+        viewport={{ once: true, amount: 0.1 }}
+        className="w-full grid grid-cols-auto gap-5 pt-8 gap-y-8 px-3 sm:px-0"
+      >
+        {doctors.slice(0, 10).map((it, index) => (
+          <motion.div
+            variants={item}
+            onClick={() => { navigate(`/appointment/${it._id}`); scrollTo(0, 0) }}
+            className="bg-white border border-ink/5 rounded-2xl overflow-hidden cursor-pointer card-shadow hover:-translate-y-2 transition-all duration-500 group"
+            key={index}
+          >
+            <div className="relative bg-bg-tint overflow-hidden">
+              <img className="w-full group-hover:scale-105 transition-transform duration-500" src={it.image} alt="" />
+              <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available ? 'bg-primary text-white' : 'bg-ink/60 text-white'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${it.available ? 'bg-white' : 'bg-white/60'}`}></span>
+                {it.available ? 'Available' : 'Booked'}
+              </div>
+            </div>
+            <div className="p-4">
+              <div className='flex items-center gap-1.5 text-primary'>
+                <HiBadgeCheck />
+                <p className="text-ink text-lg font-medium font-display">{it.name}</p>
+              </div>
+              <p className="text-muted text-sm">{it.speciality}</p>
+            </div>
+          </motion.div>
+        ))}
+      </motion.div>
+
+      <button onClick={() => { navigate('/doctors'); scrollTo(0, 0) }} className="group flex items-center gap-2 bg-bg-tint text-ink px-10 py-3.5 rounded-full mt-8 font-medium hover:bg-primary hover:text-white transition-all duration-300">
+        View all doctors
+        <FiArrowRight className='transition-transform duration-300 group-hover:translate-x-1' />
+      </button>
+    </div>
+  );
+};
+
+export default TopDoctors;

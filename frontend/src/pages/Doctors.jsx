@@ -1,0 +1,118 @@
+import React, { useContext, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { AppContext } from '../context/AppContext'
+import { motion, AnimatePresence } from 'motion/react'
+import { HiBadgeCheck, HiFilter } from 'react-icons/hi'
+
+const specialities = [
+  'General physician',
+  'Gynecologist',
+  'Dermatologist',
+  'Pediatricians',
+  'Neurologist',
+  'Gastroenterologist',
+]
+
+const container = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.05 } }
+}
+const item = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0 }
+}
+
+const Doctors = () => {
+
+  const { speciality } = useParams()
+
+  const [filterDoc, setFilterDoc] = useState([])
+  const [showFilter, setShowFilter] = useState(false)
+  const navigate = useNavigate()
+  const { doctors } = useContext(AppContext)
+
+  const applyFilter = () => {
+    if (speciality) {
+      setFilterDoc(doctors.filter(doc => doc.speciality === speciality))
+    } else {
+      setFilterDoc(doctors)
+    }
+  }
+
+  useEffect(() => {
+    applyFilter()
+  }, [doctors, speciality])
+
+  return (
+    <div className='py-10'>
+      <span className='font-mono text-xs uppercase tracking-widest text-primary'>Directory</span>
+      <h1 className='font-display text-3xl md:text-4xl text-ink mt-2'>Browse our specialists</h1>
+      <p className='text-muted mt-2'>Filter by speciality to find the right doctor for your visit.</p>
+
+      <div className='flex flex-col sm:flex-row items-start gap-6 mt-8'>
+
+        <button
+          className={`flex items-center gap-2 py-2 px-4 rounded-full text-sm font-medium border transition-all sm:hidden ${showFilter ? 'bg-primary text-white border-primary' : 'border-ink/15 text-ink/70'}`}
+          onClick={() => setShowFilter(prev => !prev)}
+        >
+          <HiFilter /> Filters
+        </button>
+
+        <AnimatePresence>
+          {(showFilter || true) && (
+            <div className={`flex-col gap-3 text-sm min-w-56 ${showFilter ? 'flex' : 'hidden sm:flex'}`}>
+              <p
+                onClick={() => navigate('/doctors')}
+                className={`w-[94vw] sm:w-auto px-4 py-2.5 rounded-xl border transition-all cursor-pointer font-medium ${!speciality ? 'bg-primary text-white border-primary' : 'border-ink/10 text-ink/70 hover:border-primary/40 hover:text-primary'}`}
+              >
+                All Doctors
+              </p>
+              {specialities.map((s) => (
+                <p
+                  key={s}
+                  onClick={() => speciality === s ? navigate('/doctors') : navigate(`/doctors/${s}`)}
+                  className={`w-[94vw] sm:w-auto px-4 py-2.5 rounded-xl border transition-all cursor-pointer font-medium ${speciality === s ? 'bg-primary text-white border-primary' : 'border-ink/10 text-ink/70 hover:border-primary/40 hover:text-primary'}`}
+                >
+                  {s}
+                </p>
+              ))}
+            </div>
+          )}
+        </AnimatePresence>
+
+        <motion.div
+          variants={container}
+          initial='hidden'
+          animate='show'
+          className='w-full grid grid-cols-auto gap-5 gap-y-8'
+        >
+          {filterDoc.map((it, index) => (
+            <motion.div
+              variants={item}
+              onClick={() => navigate(`/appointment/${it._id}`)}
+              className="bg-white border border-ink/5 rounded-2xl overflow-hidden cursor-pointer card-shadow hover:-translate-y-2 transition-all duration-500 group"
+              key={index}
+            >
+              <div className="relative bg-bg-tint overflow-hidden">
+                <img className="w-full group-hover:scale-105 transition-transform duration-500" src={it.image} alt="" />
+                <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available ? 'bg-primary text-white' : 'bg-ink/60 text-white'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${it.available ? 'bg-white' : 'bg-white/60'}`}></span>
+                  {it.available ? 'Available' : 'Booked'}
+                </div>
+              </div>
+              <div className="p-4">
+                <div className='flex items-center gap-1.5 text-primary'>
+                  <HiBadgeCheck />
+                  <p className="text-ink text-lg font-medium font-display">{it.name}</p>
+                </div>
+                <p className="text-muted text-sm">{it.speciality}</p>
+              </div>
+            </motion.div>
+          ))}
+        </motion.div>
+      </div>
+    </div>
+  )
+}
+
+export default Doctors;
