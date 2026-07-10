@@ -1,10 +1,13 @@
 import { createContext } from "react";
 
-const DoctorContext=createContext();
+export const DoctorContext=createContext();
 
 const DoctorContextProvider= (props)=>{
+    const value={
+
+    }
  return(
-    <DoctorContextProvider value={}>
+    <DoctorContextProvider value={value}>
         {props.children}
     </DoctorContextProvider>
  )
