@@ -13,7 +13,7 @@ const addDoctor = async (req,res)=>{
     
     try {
         const  {name, email, password, speciality, degree, experience, about, fees, address}=req.body
-        const imageFile =req.imageFile
+        const imageFile = req.file
         const normalizedEmail = email?.trim().toLowerCase()
         
         // checking for all data to add doctor
@@ -79,7 +79,7 @@ const loginAdmin = async(req,res) => {
 
         if(normalizedEmail === process.env.ADMIN_EMAIL?.trim().toLowerCase() && normalizedPassword === process.env.ADMIN_PASSWORD?.trim()){
 
-            const token= jwt.sign(normalizedEmail + normalizedPassword,process.env.JWT_SECRET)
+            const token = jwt.sign({ role: 'admin', email: normalizedEmail }, process.env.JWT_SECRET, { expiresIn: '1d' })
             res.json({success:true,token})
 
         }else{

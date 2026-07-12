@@ -75,7 +75,7 @@ const Navbar = () => {
                         className='absolute top-12 right-0 text-sm font-medium text-ink z-20 min-w-52 bg-white rounded-2xl card-shadow overflow-hidden'
                       >
                         <p onClick={() => navigate('/my-profile')} className='flex items-center gap-3 px-5 py-3 hover:bg-bg-tint cursor-pointer'><FiUser /> My Profile</p>
-                        <p onClick={() => navigate('/my-appointment')} className='flex items-center gap-3 px-5 py-3 hover:bg-bg-tint cursor-pointer'><FiCalendar /> My Appointments</p>
+                        <p onClick={() => navigate('/my-appointments')} className='flex items-center gap-3 px-5 py-3 hover:bg-bg-tint cursor-pointer'><FiCalendar /> My Appointments</p>
                         <p onClick={logout} className='flex items-center gap-3 px-5 py-3 hover:bg-red-50 text-red-500 cursor-pointer'><FiLogOut /> Logout</p>
                       </motion.div>
                     )}

@@ -48,7 +48,7 @@ const loginDoctor = async (req, res) => {
 
         const isMatch = await bcrypt.compare(password, doctor.password)
 
-        if (isMatch || doctor.password === password) {
+        if (isMatch) {
             const token = jwt.sign({ id: doctor._id }, process.env.JWT_SECRET)
             res.json({ success: true, token })
         } else {

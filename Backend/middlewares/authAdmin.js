@@ -9,11 +9,11 @@ const authAdmin = async (req,res,next)=>{
         if(!atoken){
             return res.json({success:false,message:'Not Authorized Login Again'})
         }
-        const token_decode =jwt.verify(atoken,process.env.JWT_SECRET)
+        const token_decode = jwt.verify(atoken, process.env.JWT_SECRET)
 
-        const expectedToken = process.env.ADMIN_EMAIL?.trim().toLowerCase() + process.env.ADMIN_PASSWORD?.trim()
+        const expectedEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
 
-        if(token_decode !== expectedToken){
+        if(token_decode.role !== 'admin' || token_decode.email !== expectedEmail){
             return res.json({success:false,message:'Not Authorized Login Again'})
         }
 

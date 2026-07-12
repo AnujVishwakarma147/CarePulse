@@ -40,12 +40,21 @@ const AppContextProvider= (props) => {
             if(data.success){
                 setUserData(data.userData)
             }else{
+                // Token was rejected by the server (invalid/expired) - clear it
+                // so the app doesn't keep trying to use a broken token.
                 toast.error(data.message)
+                localStorage.removeItem('token')
+                setToken(false)
+                setUserData(false)
             }
             
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            // Network/auth error on this request - also treat as invalid session
+            localStorage.removeItem('token')
+            setToken(false)
+            setUserData(false)
+            toast.error(error.response?.data?.message || error.message)
         }
     }
 
