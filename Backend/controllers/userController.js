@@ -7,6 +7,15 @@ import doctorModel from '../models/doctorModel.js'
 import appointmentModel from '../models/appointmentModel.js'
 import razorpay from 'razorpay'
 import { sendOtpMail } from '../emailVerify/sendOtpMail.js'
+import nodemailer from 'nodemailer' 
+
+const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS
+    }
+});
 
 // API to register user
 const registerUser = async (req, res) => {
@@ -43,7 +52,6 @@ const registerUser = async (req, res) => {
         const newUser = new userModel(userData)
         await newUser.save()
 
-        // Auto-login right after signup — no email verification step needed
         const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET)
 
         res.json({ success: true, token, message: "Account created successfully" })
@@ -58,26 +66,22 @@ const registerUser = async (req, res) => {
 const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body
-
         const user = await userModel.findOne({ email })
 
         if (!user) {
             return res.json({ success: false, message: 'User does not exist' })
         }
-
         if (!user.password) {
             return res.json({ success: false, message: 'This account uses Google Sign-In. Please log in with Google.' })
         }
 
         const isMatch = await bcrypt.compare(password, user.password)
-
         if (isMatch) {
             const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET)
             res.json({ success: true, token })
         } else {
             res.json({ success: false, message: 'Invalid credentials' })
         }
-
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
@@ -113,7 +117,6 @@ const updateProfile = async (req,res) => {
             const imageURL = imageUpload.secure_url
             await userModel.findByIdAndUpdate(userId,{image:imageURL})
         }
-
         res.json({success:true,message:"Profile Updated"})
     } catch (error) {
         console.log(error)
@@ -121,7 +124,7 @@ const updateProfile = async (req,res) => {
     }
 }
 
-// API to book appointment 
+// API to book appointment (UPDATED)
 const bookAppointment = async (req,res) => {
     try {
         const {userId} = req
@@ -133,7 +136,6 @@ const bookAppointment = async (req,res) => {
         }
 
         let slotsBooked = docData.slots_booked
-
         if(slotsBooked[slotDate]){
             if(slotsBooked[slotDate].includes(slotTime)){
                 return res.json({success:false, message:"Slot not available"})
@@ -150,14 +152,29 @@ const bookAppointment = async (req,res) => {
 
         const appointmentData = {
             userId, docId, slotDate, slotTime, userData, docData,
-            amount: docData.fees, date: Date.now()
+            amount: docData.fees, date: Date.now(),
+            status: 'Pending' // Naya status set kiya
         }
 
         const newAppointment = new appointmentModel(appointmentData)
         await newAppointment.save()
         
         await doctorModel.findByIdAndUpdate(docId,{slots_booked:slotsBooked})
-        res.json({success:true, message:"Appointment Booked"})
+        
+        // --- DOCTOR KO EMAIL BHEJNE KA LOGIC ---
+        try {
+            const mailOptions = {
+                from: process.env.EMAIL_USER,
+                to: docData.email,
+                subject: `New Appointment Request - ${userData.name}`,
+                text: `Hello Dr. ${docData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.\n\nPlease log in to your dashboard to confirm this appointment.`
+            };
+            await transporter.sendMail(mailOptions);
+        } catch (emailError) {
+            console.log("Email sending failed (but appointment booked): ", emailError.message);
+        }
+
+        res.json({success:true, message:"Appointment Requested. Doctor will confirm soon."})
         
     } catch (error) {
         console.log(error)
@@ -187,12 +204,11 @@ const cancelAppointment = async (req,res) => {
         if (!appointmentData) {
             return res.json({ success: false, message: 'Appointment not found' })
         }
-
         if(appointmentData.userId.toString() !== userId.toString()){
             return res.json({success:false, message:"Unauthorized action"})
         }
 
-        await appointmentModel.findByIdAndUpdate(appointmentId,{cancelled:true})
+        await appointmentModel.findByIdAndUpdate(appointmentId,{cancelled:true, status: 'Cancelled'})
 
         const {docId, slotDate, slotTime} = appointmentData
         const docData = await doctorModel.findById(docId)
@@ -216,7 +232,6 @@ const razorpayInstance = new razorpay({
     key_secret: process.env.RAZORPAY_KEY_SECRET
 })
 
-// API to make payment for appointment
 const paymentRazorpay = async (req,res) => {
     try {
         const { appointmentId} = req.body
@@ -224,6 +239,11 @@ const paymentRazorpay = async (req,res) => {
 
         if(!appointmentData || appointmentData.cancelled){
             return res.json({success:false, message:"Appointment Cancelled or not found"})
+        }
+
+        // Optional check: Agar confirmed nahi hai to pay nahi kar sakta
+        if(appointmentData.status !== 'Confirmed') {
+            return res.json({success:false, message:"Please wait for Doctor's confirmation before paying."})
         }
 
         const options = {
@@ -241,7 +261,6 @@ const paymentRazorpay = async (req,res) => {
     }
 }
 
-// API to verify payment of razorpay
 const verifyRazorpay = async (req,res) => {
     try {
         const {razorpay_order_id} = req.body
@@ -278,7 +297,6 @@ const verification = async (req, res) => {
         if (!authHeader || !authHeader.startsWith("Bearer ")) {
             return res.json({ success: false, message: "Authorization token is missing or invalid" })
         }
-
         const token = authHeader.split(" ")[1]
 
         let decoded;
@@ -292,7 +310,6 @@ const verification = async (req, res) => {
         if (!user) {
             return res.json({ success: false, message: "User not found" })
         }
-
         user.token = null
         user.isVerified = true
         await user.save()
@@ -332,7 +349,6 @@ const verifyOTP = async (req, res)=>{
     if(!otp){
         return res.json({ success: false, message: "OTP is required" })
     }
-
     try {
         const user = await userModel.findOne({email})
         if(!user){
@@ -352,9 +368,6 @@ const verifyOTP = async (req, res)=>{
         user.otpExpiry = null
         await user.save()
 
-        // Issue a short-lived reset token proving OTP was verified for this email.
-        // Without this, /change-password/:email would let anyone reset ANY account's
-        // password with no proof they ever passed OTP verification.
         const resetToken = jwt.sign(
             { email, purpose: 'password-reset' },
             process.env.JWT_SECRET,
@@ -375,11 +388,9 @@ const changePassword = async (req, res)=>{
     if(!newPassword || !confirmPassword){
         return res.json({ success: false, message: "All fields are required" })
     }
-
     if(newPassword !== confirmPassword) {
         return res.json({ success: false, message: "Passwords do not match" })
     }
-
     if(!resetToken){
         return res.json({ success: false, message: "Please verify OTP before resetting your password" })
     }
@@ -390,11 +401,9 @@ const changePassword = async (req, res)=>{
     } catch (err) {
         return res.json({ success: false, message: "Reset session expired or invalid. Please verify OTP again" })
     }
-
     if(decoded.purpose !== 'password-reset' || decoded.email !== email){
         return res.json({ success: false, message: "Reset session expired or invalid. Please verify OTP again" })
     }
-
     try {
         const user = await userModel.findOne({email})
         if(!user){
@@ -414,18 +423,7 @@ const changePassword = async (req, res)=>{
 }
 
 export { 
-    registerUser, 
-    loginUser, 
-    getProfile, 
-    updateProfile,
-    bookAppointment,
-    listAppointment, 
-    cancelAppointment, 
-    paymentRazorpay,
-    verifyRazorpay,
-    googleAuthCallback,
-    verification,
-    forgotPassword,
-    verifyOTP,
-    changePassword
+    registerUser, loginUser, getProfile, updateProfile, bookAppointment,
+    listAppointment, cancelAppointment, paymentRazorpay, verifyRazorpay,
+    googleAuthCallback, verification, forgotPassword, verifyOTP, changePassword
 }

@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import axios from "axios";
 import { motion } from "motion/react";
 import { FiUpload, FiMail, FiPhone, FiMapPin, FiEdit2, FiCheck, FiUser, FiCalendar } from "react-icons/fi";
+import Avatar from "../components/Avatar";
 
 const MyProfile = () => {
 
@@ -54,14 +55,17 @@ const MyProfile = () => {
             isEdit
               ? <label htmlFor="image" className="cursor-pointer group">
                 <div className="relative w-32 h-32">
-                  <img className="w-32 h-32 rounded-full object-cover ring-4 ring-bg-tint group-hover:opacity-75 transition-opacity" src={image ? URL.createObjectURL(image) : userData.image} alt="" />
+                  {(image || userData.image)
+                    ? <img className="w-32 h-32 rounded-full object-cover ring-4 ring-bg-tint group-hover:opacity-75 transition-opacity" src={image ? URL.createObjectURL(image) : userData.image} alt="" />
+                    : <Avatar name={userData.name} size="w-32 h-32" textSize="text-4xl" className="ring-4 ring-bg-tint group-hover:opacity-75 transition-opacity" />
+                  }
                   <div className="absolute inset-0 flex items-center justify-center bg-ink/0 group-hover:bg-ink/20 rounded-full transition-colors">
                     <FiUpload className="text-white opacity-0 group-hover:opacity-100 text-xl transition-opacity" />
                   </div>
                 </div>
                 <input onChange={(e) => setImage(e.target.files[0])} type="file" id="image" hidden />
               </label>
-              : <img className="w-32 h-32 rounded-full object-cover ring-4 ring-bg-tint" src={userData.image} alt="" />
+              : <Avatar name={userData.name} image={userData.image} size="w-32 h-32" textSize="text-4xl" className="ring-4 ring-bg-tint" />
           }
 
           {

@@ -1,10 +1,11 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import { assets } from "../assets/assets";
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { HiMenu, HiX, HiChevronDown } from 'react-icons/hi';
 import { FiUser, FiCalendar, FiLogOut } from 'react-icons/fi';
+import Avatar from './Avatar';
 
 const navLinks = [
   { to: '/', label: 'Home' },
@@ -20,11 +21,22 @@ const Navbar = () => {
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const profileRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     window.addEventListener('scroll', onScroll);
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onClickOutside = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfile(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
   const logout = () => {
@@ -61,9 +73,8 @@ const Navbar = () => {
           <div className='flex items-center gap-4'>
             {
               token && userData
-                ? <div onClick={() => setShowProfile(!showProfile)} className='flex items-center gap-2.5 cursor-pointer relative'>
-                  <span className='hidden lg:block text-sm text-ink/70'>Welcome back, <span className='font-medium text-ink'>{userData.name?.split(' ')[0]}</span></span>
-                  <img className='w-9 h-9 rounded-full object-cover ring-2 ring-primary/20' src={userData.image} alt="" />
+                ? <div ref={profileRef} onClick={() => setShowProfile(!showProfile)} className='flex items-center gap-2.5 cursor-pointer relative'>
+                  <Avatar name={userData.name} image={userData.image} size='w-9 h-9' className='ring-2 ring-primary/20' />
                   <HiChevronDown className={`text-ink/60 transition-transform duration-300 ${showProfile ? 'rotate-180' : ''}`} />
                   <AnimatePresence>
                     {showProfile && (
@@ -72,11 +83,22 @@ const Navbar = () => {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -8 }}
                         transition={{ duration: 0.15 }}
-                        className='absolute top-12 right-0 text-sm font-medium text-ink z-20 min-w-52 bg-white rounded-2xl card-shadow overflow-hidden'
+                        className='absolute top-12 right-0 text-sm font-medium text-ink z-20 min-w-64 bg-white rounded-2xl card-shadow overflow-hidden'
                       >
-                        <p onClick={() => navigate('/my-profile')} className='flex items-center gap-3 px-5 py-3 hover:bg-bg-tint cursor-pointer'><FiUser /> My Profile</p>
-                        <p onClick={() => navigate('/my-appointments')} className='flex items-center gap-3 px-5 py-3 hover:bg-bg-tint cursor-pointer'><FiCalendar /> My Appointments</p>
-                        <p onClick={logout} className='flex items-center gap-3 px-5 py-3 hover:bg-red-50 text-red-500 cursor-pointer'><FiLogOut /> Logout</p>
+                        <div className='flex items-center gap-3 px-5 py-4 bg-bg-tint'>
+                          <Avatar name={userData.name} image={userData.image} size='w-11 h-11' textSize='text-base' />
+                          <div className='min-w-0'>
+                            <p className='text-ink truncate'>{userData.name}</p>
+                            <p className='text-xs text-muted font-normal truncate'>{userData.email}</p>
+                          </div>
+                        </div>
+                        <div className='py-1.5'>
+                          <p onClick={() => navigate('/my-profile')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><FiUser className='text-muted' /> My Profile</p>
+                          <p onClick={() => navigate('/my-appointments')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><FiCalendar className='text-muted' /> My Appointments</p>
+                        </div>
+                        <div className='border-t border-ink/10 py-1.5'>
+                          <p onClick={logout} className='flex items-center gap-3 px-5 py-2.5 hover:bg-red-50 text-red-500 cursor-pointer'><FiLogOut /> Sign out</p>
+                        </div>
                       </motion.div>
                     )}
                   </AnimatePresence>

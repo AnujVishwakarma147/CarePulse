@@ -4,7 +4,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from 'motion/react';
-import { FiUser, FiMail, FiLock, FiArrowRight, FiClock, FiShield, FiCalendar, FiKey } from 'react-icons/fi';
+import { FiUser, FiMail, FiLock, FiArrowRight, FiClock, FiShield, FiCalendar, FiKey, FiEye, FiEyeOff } from 'react-icons/fi';
 import { HiBadgeCheck } from 'react-icons/hi';
 import { FcGoogle } from 'react-icons/fc';
 
@@ -48,6 +48,16 @@ const Login = () => {
   const [resetToken, setResetToken] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+
+  // State to toggle password visibility
+  const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => setOtpCooldown(prev => prev - 1), 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   // Handle the redirect back from Google OAuth: /login?token=... or /login?error=...
   useEffect(() => {
@@ -93,11 +103,16 @@ const Login = () => {
         }
 
       } else if (state === 'Forgot') {
+        if (otpCooldown > 0) {
+          setLoading(false);
+          return
+        }
         const { data } = await axios.post(`${backendUrl}/api/user/forgot-password`, { email });
         if (data.success) {
           toast.success("OTP sent to your email — valid for 10 minutes");
           setResetEmail(email);
           setState('Reset');
+          setOtpCooldown(30);
         } else {
           toast.error(data.message);
         }
@@ -254,9 +269,17 @@ const Login = () => {
                     </button>
                   )}
                 </div>
+                {/* Updated Password Field with Toggle */}
                 <div className='flex items-center gap-2 border border-ink/15 rounded-xl px-3.5 py-2.5 focus-within:border-primary/50 transition-colors'>
                   <FiLock className='text-muted' />
-                  <input className="w-full outline-none" type="password" onChange={(e) => setPassword(e.target.value)} value={password} required />
+                  <input className="w-full outline-none" type={showPassword ? "text" : "password"} onChange={(e) => setPassword(e.target.value)} value={password} required />
+                  <button 
+                    type="button" 
+                    onClick={() => setShowPassword(!showPassword)} 
+                    className="text-muted hover:text-ink transition-colors focus:outline-none"
+                  >
+                    {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                  </button>
                 </div>
               </div>
             )}
@@ -275,16 +298,32 @@ const Login = () => {
               <>
                 <div className="w-full">
                   <p className='text-ink/70 mb-1.5 text-sm'>New Password</p>
+                  {/* Updated New Password Field with Toggle */}
                   <div className='flex items-center gap-2 border border-ink/15 rounded-xl px-3.5 py-2.5 focus-within:border-primary/50 transition-colors'>
                     <FiLock className='text-muted' />
-                    <input className="w-full outline-none" type="password" onChange={(e) => setNewPassword(e.target.value)} value={newPassword} required />
+                    <input className="w-full outline-none" type={showPassword ? "text" : "password"} onChange={(e) => setNewPassword(e.target.value)} value={newPassword} required />
+                    <button 
+                      type="button" 
+                      onClick={() => setShowPassword(!showPassword)} 
+                      className="text-muted hover:text-ink transition-colors focus:outline-none"
+                    >
+                      {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                    </button>
                   </div>
                 </div>
                 <div className="w-full">
                   <p className='text-ink/70 mb-1.5 text-sm'>Confirm Password</p>
+                  {/* Updated Confirm Password Field with Toggle */}
                   <div className='flex items-center gap-2 border border-ink/15 rounded-xl px-3.5 py-2.5 focus-within:border-primary/50 transition-colors'>
                     <FiLock className='text-muted' />
-                    <input className="w-full outline-none" type="password" onChange={(e) => setConfirmPassword(e.target.value)} value={confirmPassword} required />
+                    <input className="w-full outline-none" type={showPassword ? "text" : "password"} onChange={(e) => setConfirmPassword(e.target.value)} value={confirmPassword} required />
+                    <button 
+                      type="button" 
+                      onClick={() => setShowPassword(!showPassword)} 
+                      className="text-muted hover:text-ink transition-colors focus:outline-none"
+                    >
+                      {showPassword ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+                    </button>
                   </div>
                 </div>
               </>
@@ -292,11 +331,15 @@ const Login = () => {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (state === 'Forgot' && otpCooldown > 0)}
               className="group flex items-center justify-center gap-2 bg-primary text-white w-full py-3 rounded-full font-semibold mt-2 hover:bg-primary-dark disabled:opacity-60 transition-colors"
             >
-              {loading ? 'Please wait...' : buttonLabels[state]}
-              {!loading && <FiArrowRight className='transition-transform duration-300 group-hover:translate-x-1' />}
+              {loading
+                ? 'Please wait...'
+                : (state === 'Forgot' && otpCooldown > 0)
+                  ? `Resend in ${otpCooldown}s`
+                  : buttonLabels[state]}
+              {!loading && !(state === 'Forgot' && otpCooldown > 0) && <FiArrowRight className='transition-transform duration-300 group-hover:translate-x-1' />}
             </button>
 
             {(state === "Sign Up" || state === "Login") && (

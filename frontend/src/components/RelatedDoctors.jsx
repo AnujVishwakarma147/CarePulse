@@ -49,7 +49,7 @@ const RelatedDoctors = ({ docId, speciality }) => {
           >
             <div className="relative bg-bg-tint overflow-hidden">
               <img className="w-full group-hover:scale-105 transition-transform duration-500" src={it.image} alt="" />
-              <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available ? 'bg-primary text-white' : 'bg-ink/60 text-white'}`}>
+              <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${it.available ? 'bg-white' : 'bg-white/60'}`}></span>
                 {it.available ? 'Available' : 'Booked'}
               </div>

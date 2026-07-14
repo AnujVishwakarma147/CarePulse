@@ -11,8 +11,10 @@ const appointmentSchema = new mongoose.Schema({
     date :{ type: Number, required: true },
     cancelled:{ type: Boolean, default: false },
     payment:{type:Boolean, default: false},
-    isCompleted:{type:Boolean, default: false}
+    isCompleted:{type:Boolean, default: false},
+    status: { type: String, default: 'Pending' }, 
+    confirmedAt: { type: Number, default: null } 
 })
 
-const appointmentModel =mongoose.models.appointment || mongoose.model('appointments', appointmentSchema)
-export default appointmentModel
+const appointmentModel = mongoose.models.appointment || mongoose.model('appointments', appointmentSchema)
+export default appointmentModel;

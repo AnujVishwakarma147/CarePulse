@@ -5,25 +5,52 @@ import userModel from "../models/userModel.js";
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: "/api/auth/google/callback" 
+    callbackURL: "/api/auth/google/callback"
   },
-  async(accessToken, refreshToken, profile, cb)=> {
+  async (accessToken, refreshToken, profile, cb) => {
     try {
-      let user = await userModel.findOneAndUpdate({ googleId: profile.id }, {isLoggedIn:true});
-          
-      if(!user){
-        user = await userModel.create({
+      const googlePhoto = profile.photos?.[0]?.value || ""
+      const googleEmail = profile.emails?.[0]?.value
+
+      let user = await userModel.findOne({ googleId: profile.id })
+
+      if (user) {
+        // Returning Google user - refresh photo/name in case they changed
+        // on Google's side, and keep them logged in.
+        user.isLoggedIn = true
+        if (googlePhoto) user.image = googlePhoto
+        await user.save()
+
+      } else {
+        // No account linked to this Google ID yet - check if this email
+        // already has a traditional (email/password) account, and link
+        // Google to it instead of creating a duplicate (email is unique
+        // in the schema, so a blind create() here would crash).
+        const existingByEmail = await userModel.findOne({ email: googleEmail })
+
+        if (existingByEmail) {
+          existingByEmail.googleId = profile.id
+          existingByEmail.isVerified = true
+          existingByEmail.isLoggedIn = true
+          if (googlePhoto) existingByEmail.image = googlePhoto
+          await existingByEmail.save()
+          user = existingByEmail
+
+        } else {
+          user = await userModel.create({
             googleId: profile.id,
-            name: profile.displayName, 
-            email: profile.emails[0].value,
-            image: profile.photos[0].value, 
+            name: profile.displayName,
+            email: googleEmail,
+            image: googlePhoto,
             isLoggedIn: true,
-            isVerified: true        
-        })
+            isVerified: true
+          })
+        }
       }
-      return cb(null, user);
+
+      return cb(null, user)
     } catch (error) {
-        return cb(error, null)
+      return cb(error, null)
     }
   }
 ));
