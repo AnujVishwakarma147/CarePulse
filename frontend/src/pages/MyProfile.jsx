@@ -1,167 +1,525 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { motion } from "motion/react";
-import { FiUpload, FiMail, FiPhone, FiMapPin, FiEdit2, FiCheck, FiUser, FiCalendar } from "react-icons/fi";
+import {
+  FiCalendar,
+  FiCamera,
+  FiCheck,
+  FiChevronRight,
+  FiEdit2,
+  FiMail,
+  FiMapPin,
+  FiPhone,
+  FiSearch,
+  FiShield,
+  FiUpload,
+  FiUser,
+  FiX,
+} from "react-icons/fi";
 import Avatar from "../components/Avatar";
 
-const MyProfile = () => {
+const inputClass =
+  "w-full rounded-md border border-ink/15 bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-primary/60 focus:ring-4 focus:ring-primary/10";
 
-  const { userData, setUserData, token, backendUrl, loadUserProfileData } = useContext(AppContext)
+const emptyText = <span className="text-muted">Not added</span>;
+
+const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const isUnsetValue = (value) => !value || value === "Not Selected" || value === "000000000";
+
+const normalizeValue = (value) => (isUnsetValue(value) ? "" : value);
+
+const completionWidthClasses = ["w-0", "w-1/6", "w-1/3", "w-1/2", "w-2/3", "w-5/6", "w-full"];
+
+const padNumber = (value) => String(value).padStart(2, "0");
+
+const getTodayIsoDate = () => {
+  const today = new Date();
+  return `${today.getFullYear()}-${padNumber(today.getMonth() + 1)}-${padNumber(today.getDate())}`;
+};
+
+const buildIsoDate = (yearValue, monthValue, dayValue) => {
+  const year = Number(yearValue);
+  const month = Number(monthValue);
+  const day = Number(dayValue);
+
+  if (!year || !month || !day || month > 12) return "";
+
+  const date = new Date(year, month - 1, day);
+  const isValidDate =
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day;
+
+  if (!isValidDate) return "";
+
+  const isoDate = `${year}-${padNumber(month)}-${padNumber(day)}`;
+  return isoDate <= getTodayIsoDate() ? isoDate : "";
+};
+
+const parseDobText = (value) => {
+  const trimmedValue = normalizeValue(value).trim();
+  if (!trimmedValue) return "";
+
+  const isoMatch = trimmedValue.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (isoMatch) return buildIsoDate(isoMatch[1], isoMatch[2], isoMatch[3]);
+
+  const manualMatch = trimmedValue.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (manualMatch) return buildIsoDate(manualMatch[3], manualMatch[2], manualMatch[1]);
+
+  return "";
+};
+
+const formatDobTyping = (value) => {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+};
+
+const toDobInputValue = (value) => {
+  const isoDate = parseDobText(value);
+  if (!isoDate) return normalizeValue(value);
+
+  const [year, month, day] = isoDate.split("-");
+  return `${day}/${month}/${year}`;
+};
+
+const createProfileDraft = (profile) => ({
+  ...profile,
+  name: profile?.name || "",
+  phone: normalizeValue(profile?.phone),
+  gender: normalizeValue(profile?.gender),
+  dob: normalizeValue(profile?.dob),
+  address: {
+    line1: profile?.address?.line1 || "",
+    line2: profile?.address?.line2 || "",
+  },
+});
+
+const formatDate = (value) => {
+  if (isUnsetValue(value)) return null;
+
+  const isoDate = parseDobText(value);
+  if (!isoDate) return value;
+
+  const [year, month, day] = isoDate.split("-");
+  const monthLabel = monthNames[Number(month) - 1];
+
+  if (!year || !monthLabel || !day) return value;
+  return `${day} ${monthLabel} ${year}`;
+};
+
+const ProfileRow = ({ icon: Icon, label, children }) => (
+  <div className="grid gap-2 border-b border-ink/10 px-5 py-5 last:border-b-0 sm:grid-cols-[180px_1fr] sm:items-start sm:px-6">
+    <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+      <Icon className="text-primary" />
+      <span>{label}</span>
+    </div>
+    <div className="min-w-0 text-sm text-ink">{children}</div>
+  </div>
+);
+
+const SidebarAction = ({ icon: Icon, label, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex w-full items-center justify-between gap-3 border-b border-ink/10 px-4 py-3 text-left text-sm font-semibold text-ink transition hover:bg-bg-tint last:border-b-0"
+  >
+    <span className="flex min-w-0 items-center gap-3">
+      <Icon className="shrink-0 text-primary" />
+      <span className="truncate">{label}</span>
+    </span>
+    <FiChevronRight className="shrink-0 text-muted" />
+  </button>
+);
+
+const MyProfile = () => {
+  const { userData, token, backendUrl, loadUserProfileData } = useContext(AppContext);
+  const navigate = useNavigate();
 
   const [isEdit, setIsEdit] = useState(false);
-  const [image, setImage] = useState(false)
+  const [saving, setSaving] = useState(false);
+  const [image, setImage] = useState(false);
 
-  const updateUserProfileData = async () => {
+  const handleProfileImage = (event) => {
+    const file = event.target.files?.[0];
+    if (file && file.size > 10 * 1024 * 1024) {
+      toast.error('Image size zyada hai. Please 10 MB se kam size ki image upload karein.');
+      event.target.value = '';
+      setImage(false);
+      return;
+    }
+    setImage(file || false);
+  };
+  const [draftData, setDraftData] = useState(null);
+  const [dobText, setDobText] = useState("");
+
+  const imagePreview = useMemo(() => (image ? URL.createObjectURL(image) : ""), [image]);
+  const activeData = isEdit && draftData ? draftData : userData;
+  const address = activeData?.address || {};
+  const addressLine1 = normalizeValue(address.line1);
+  const addressLine2 = normalizeValue(address.line2);
+  const phone = normalizeValue(activeData?.phone);
+  const gender = normalizeValue(activeData?.gender);
+  const dob = normalizeValue(activeData?.dob);
+
+  const completionChecks = [
+    normalizeValue(activeData?.name),
+    normalizeValue(activeData?.email),
+    phone,
+    addressLine1,
+    gender,
+    dob,
+  ];
+  const completedFields = completionChecks.filter(Boolean).length;
+  const completionPercent = Math.round((completedFields / completionChecks.length) * 100);
+  const completionWidthClass = completionWidthClasses[completedFields] || "w-0";
+  const memberId = activeData?._id ? `#${activeData._id.slice(-6).toUpperCase()}` : "New";
+  const profileStatus = completionPercent === 100 ? "Complete" : "Needs details";
+
+  useEffect(() => {
+    if (!isEdit && userData) {
+      setDraftData(createProfileDraft(userData));
+      setDobText(toDobInputValue(userData.dob));
+    }
+  }, [isEdit, userData]);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
+  const startEditing = () => {
+    setDraftData(createProfileDraft(userData));
+    setDobText(toDobInputValue(userData?.dob));
+    setIsEdit(true);
+  };
+
+  const cancelEditing = () => {
+    setImage(false);
+    setDraftData(createProfileDraft(userData));
+    setDobText(toDobInputValue(userData?.dob));
+    setIsEdit(false);
+  };
+
+  const updateDraft = (field, value) => {
+    setDraftData((prev) => ({
+      ...(prev || createProfileDraft(userData)),
+      [field]: value,
+    }));
+  };
+
+  const updateAddress = (field, value) => {
+    setDraftData((prev) => {
+      const next = prev || createProfileDraft(userData);
+      return {
+        ...next,
+        address: {
+          ...next.address,
+          [field]: value,
+        },
+      };
+    });
+  };
+
+  const updateDobFromText = (value) => {
+    const nextDobText = formatDobTyping(value);
+    const parsedDob = parseDobText(nextDobText);
+
+    setDobText(nextDobText);
+    updateDraft("dob", parsedDob);
+  };
+
+  const updateDobFromPicker = (value) => {
+    setDobText(toDobInputValue(value));
+    updateDraft("dob", value);
+  };
+
+  const updateUserProfileData = async (event) => {
+    event.preventDefault();
+
+    if (saving) return;
+
+    const parsedDob = dobText.trim() ? parseDobText(dobText) : "";
+    if (dobText.trim() && !parsedDob) {
+      toast.error("Please enter a valid DOB in DD/MM/YYYY format");
+      return;
+    }
+
+    setSaving(true);
+
     try {
-
+      const profile = draftData || createProfileDraft(userData);
       const formData = new FormData();
-      formData.append("name", userData.name);
-      formData.append("phone", userData.phone);
-      formData.append("address", JSON.stringify(userData.address));
-      formData.append("gender", userData.gender);
-      formData.append("dob", userData.dob);
-      image && formData.append("image", image);
 
-      const { data } = await axios.post(backendUrl + '/api/user/update-profile', formData, { headers: { token } })
+      formData.append("name", profile.name || "");
+      formData.append("phone", profile.phone || "");
+      formData.append("address", JSON.stringify(profile.address || { line1: "", line2: "" }));
+      formData.append("gender", profile.gender || "");
+      formData.append("dob", parsedDob || "");
+      if (image) formData.append("image", image);
+
+      const { data } = await axios.post(`${backendUrl}/api/user/update-profile`, formData, { headers: { token } });
+
       if (data.success) {
-        toast.success(data.message)
-        await loadUserProfileData()
-        setIsEdit(false)
-        setImage(false)
+        toast.success(data.message);
+        await loadUserProfileData();
+        setIsEdit(false);
+        setImage(false);
       } else {
-        toast.error(data.message)
+        toast.error(data.message);
       }
-
     } catch (error) {
       console.log(error);
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message);
+    } finally {
+      setSaving(false);
     }
-  }
+  };
 
-  return userData && (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="max-w-2xl mx-auto py-10"
-    >
-      <div className="bg-white border border-ink/5 rounded-3xl card-shadow p-8 sm:p-10">
-
-        {/* ----avatar + name---- */}
-        <div className="flex flex-col items-center text-center gap-4 pb-8 border-b border-ink/10">
-          {
-            isEdit
-              ? <label htmlFor="image" className="cursor-pointer group">
-                <div className="relative w-32 h-32">
-                  {(image || userData.image)
-                    ? <img className="w-32 h-32 rounded-full object-cover ring-4 ring-bg-tint group-hover:opacity-75 transition-opacity" src={image ? URL.createObjectURL(image) : userData.image} alt="" />
-                    : <Avatar name={userData.name} size="w-32 h-32" textSize="text-4xl" className="ring-4 ring-bg-tint group-hover:opacity-75 transition-opacity" />
-                  }
-                  <div className="absolute inset-0 flex items-center justify-center bg-ink/0 group-hover:bg-ink/20 rounded-full transition-colors">
-                    <FiUpload className="text-white opacity-0 group-hover:opacity-100 text-xl transition-opacity" />
-                  </div>
-                </div>
-                <input onChange={(e) => setImage(e.target.files[0])} type="file" id="image" hidden />
-              </label>
-              : <Avatar name={userData.name} image={userData.image} size="w-32 h-32" textSize="text-4xl" className="ring-4 ring-bg-tint" />
-          }
-
-          {
-            isEdit
-              ? <input
-                className="font-display text-2xl text-ink text-center border-b-2 border-primary/30 focus:border-primary outline-none bg-transparent px-2 py-1"
-                type="text"
-                value={userData.name}
-                onChange={(e) => setUserData(prev => ({ ...prev, name: e.target.value }))}
-              />
-              : <p className="font-display text-2xl text-ink">{userData.name}</p>
-          }
-          <span className="font-mono text-xs uppercase tracking-widest text-primary bg-bg-tint px-3 py-1 rounded-full">Patient Account</span>
-        </div>
-
-        {/* ----contact info---- */}
-        <div className="pt-8">
-          <p className="font-mono text-xs uppercase tracking-widest text-muted mb-4">Contact Information</p>
-
-          <div className="flex flex-col gap-4 text-sm">
-            <div className="flex items-center gap-3">
-              <FiMail className="text-primary shrink-0" />
-              <p className="text-ink">{userData.email}</p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <FiPhone className="text-primary shrink-0" />
-              {
-                isEdit
-                  ? <input className="bg-bg-tint rounded-lg px-3 py-1.5 flex-1 outline-none focus:ring-2 focus:ring-primary/30" type="text" value={userData.phone} onChange={(e) => setUserData(prev => ({ ...prev, phone: e.target.value }))} />
-                  : <p className="text-ink">{userData.phone}</p>
-              }
-            </div>
-
-            <div className="flex items-start gap-3">
-              <FiMapPin className="text-primary shrink-0 mt-1" />
-              {
-                isEdit
-                  ? <div className="flex flex-col gap-2 flex-1">
-                    <input className="bg-bg-tint rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-primary/30" type="text" value={userData.address.line1} onChange={(e) => setUserData(prev => ({ ...prev, address: { ...prev.address, line1: e.target.value } }))} />
-                    <input className="bg-bg-tint rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-primary/30" type="text" value={userData.address.line2} onChange={(e) => setUserData(prev => ({ ...prev, address: { ...prev.address, line2: e.target.value } }))} />
-                  </div>
-                  : <p className="text-ink">{userData.address.line1}<br />{userData.address.line2}</p>
-              }
-            </div>
+  return (
+    userData && (
+      <motion.main
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="mx-auto max-w-6xl py-8 sm:py-10"
+      >
+        <div className="mb-6 flex flex-col gap-3 border-b border-ink/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Account</p>
+            <h1 className="mt-1 text-2xl font-bold text-ink sm:text-3xl">My Profile</h1>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate("/doctors")}
+            className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary-dark"
+          >
+            <FiSearch /> Find doctors
+          </button>
         </div>
 
-        {/* ----basic info---- */}
-        <div className="pt-8 mt-8 border-t border-ink/10">
-          <p className="font-mono text-xs uppercase tracking-widest text-muted mb-4">Basic Information</p>
+        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+          <aside className="space-y-4">
+            <section className="rounded-lg border border-ink/10 bg-white p-5 card-shadow">
+              <div className="flex flex-col items-center text-center">
+                <label
+                  htmlFor="profile-image"
+                  className={isEdit ? "group relative cursor-pointer" : "relative"}
+                  title={isEdit ? "Upload photo" : undefined}
+                >
+                  <Avatar
+                    name={activeData?.name}
+                    email={activeData?.email}
+                    image={imagePreview || activeData?.image}
+                    size="w-24 h-24"
+                    textSize="text-3xl"
+                    className="ring-4 ring-bg"
+                  />
+                  {isEdit && (
+                    <>
+                      <div className="absolute inset-0 flex items-center justify-center rounded-full bg-ink/0 transition group-hover:bg-ink/35">
+                        <FiUpload className="text-2xl text-white opacity-0 transition group-hover:opacity-100" />
+                      </div>
+                      <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-primary text-white shadow">
+                        <FiCamera />
+                      </span>
+                      <input
+                        onChange={handleProfileImage}
+                        type="file"
+                        id="profile-image"
+                        accept="image/*"
+                        hidden
+                      />
+                    </>
+                  )}
+                </label>
 
-          <div className="flex flex-col gap-4 text-sm">
-            <div className="flex items-center gap-3">
-              <FiUser className="text-primary shrink-0" />
-              {
-                isEdit
-                  ? <select className="bg-bg-tint rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-primary/30" value={userData.gender} onChange={(e) => setUserData(prev => ({ ...prev, gender: e.target.value }))}>
+                <h2 className="mt-4 max-w-full break-words text-xl font-bold text-ink">{activeData?.name || "Your profile"}</h2>
+                <p className="mt-1 max-w-full break-words text-sm text-muted">{activeData?.email || "Email not added"}</p>
+              </div>
+
+              <div className="mt-5 divide-y divide-ink/10 border-y border-ink/10">
+                <div className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <span className="text-muted">Patient ID</span>
+                  <span className="font-semibold text-ink">{memberId}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <span className="text-muted">Profile status</span>
+                  <span className="font-semibold text-primary">{profileStatus}</span>
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-semibold text-ink">Completion</span>
+                  <span className="font-bold text-primary">{completionPercent}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-bg-tint">
+                  <div className={`h-full rounded-full bg-primary transition-all duration-500 ${completionWidthClass}`} />
+                </div>
+                <p className="mt-2 text-xs text-muted">
+                  {completedFields} of {completionChecks.length} details added
+                </p>
+              </div>
+            </section>
+
+            <section className="overflow-hidden rounded-lg border border-ink/10 bg-white card-shadow">
+              <SidebarAction icon={FiUser} label="Profile details" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
+              <SidebarAction icon={FiCalendar} label="My appointments" onClick={() => navigate("/my-appointments")} />
+              <SidebarAction icon={FiShield} label="Account privacy" onClick={() => navigate("/privacy-policy")} />
+            </section>
+          </aside>
+
+          <form onSubmit={updateUserProfileData} className="rounded-lg border border-ink/10 bg-white card-shadow">
+            <div className="flex flex-col gap-4 border-b border-ink/10 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div>
+                <h2 className="text-lg font-bold text-ink">Personal information</h2>
+                <p className="mt-1 text-sm text-muted">Details used for appointment bookings and confirmations.</p>
+              </div>
+
+              {isEdit ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={cancelEditing}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-ink/15 px-4 text-sm font-semibold text-ink transition hover:bg-bg"
+                  >
+                    <FiX /> Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-65"
+                  >
+                    <FiCheck /> {saving ? "Saving..." : "Save changes"}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={startEditing}
+                  className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white"
+                >
+                  <FiEdit2 /> Edit profile
+                </button>
+              )}
+            </div>
+
+            <section>
+              <ProfileRow icon={FiUser} label="Full name">
+                {isEdit ? (
+                  <input
+                    className={inputClass}
+                    type="text"
+                    value={activeData?.name || ""}
+                    onChange={(event) => updateDraft("name", event.target.value)}
+                    placeholder="Your name"
+                  />
+                ) : (
+                  <p className="break-words">{activeData?.name || emptyText}</p>
+                )}
+              </ProfileRow>
+
+              <ProfileRow icon={FiMail} label="Email address">
+                <p className="break-words">{activeData?.email || emptyText}</p>
+              </ProfileRow>
+
+              <ProfileRow icon={FiPhone} label="Phone number">
+                {isEdit ? (
+                  <input
+                    className={inputClass}
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => updateDraft("phone", event.target.value)}
+                    placeholder="98765 43210"
+                  />
+                ) : (
+                  <p>{phone || emptyText}</p>
+                )}
+              </ProfileRow>
+
+              <ProfileRow icon={FiMapPin} label="Address">
+                {isEdit ? (
+                  <div className="grid gap-3">
+                    <input
+                      className={inputClass}
+                      type="text"
+                      value={addressLine1}
+                      onChange={(event) => updateAddress("line1", event.target.value)}
+                      placeholder="Street name and number"
+                    />
+                    <input
+                      className={inputClass}
+                      type="text"
+                      value={addressLine2}
+                      onChange={(event) => updateAddress("line2", event.target.value)}
+                      placeholder="Apartment, suite, city"
+                    />
+                  </div>
+                ) : addressLine1 || addressLine2 ? (
+                  <p className="leading-6">
+                    {addressLine1}
+                    {addressLine1 && addressLine2 && <br />}
+                    {addressLine2}
+                  </p>
+                ) : (
+                  emptyText
+                )}
+              </ProfileRow>
+
+              <ProfileRow icon={FiUser} label="Gender">
+                {isEdit ? (
+                  <select className={inputClass} value={gender} onChange={(event) => updateDraft("gender", event.target.value)}>
+                    <option value="">Select gender</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                   </select>
-                  : <p className="text-ink">{userData.gender}</p>
-              }
-            </div>
+                ) : (
+                  <p>{gender || emptyText}</p>
+                )}
+              </ProfileRow>
 
-            <div className="flex items-center gap-3">
-              <FiCalendar className="text-primary shrink-0" />
-              {
-                isEdit
-                  ? <input className="bg-bg-tint rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-primary/30" type="date" value={userData.dob} onChange={(e) => setUserData(prev => ({ ...prev, dob: e.target.value }))} />
-                  : <p className="text-ink">{userData.dob}</p>
-              }
-            </div>
-          </div>
+              <ProfileRow icon={FiCalendar} label="Date of birth">
+                {isEdit ? (
+                  <div className="flex gap-2">
+                    <input
+                      className={inputClass}
+                      type="text"
+                      inputMode="numeric"
+                      value={dobText}
+                      onChange={(event) => updateDobFromText(event.target.value)}
+                      placeholder="DD/MM/YYYY"
+                      maxLength={10}
+                      aria-label="Date of birth"
+                    />
+                    <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-ink/15 bg-white text-primary transition hover:border-primary/60 hover:bg-bg-tint">
+                      <FiCalendar />
+                      <input
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        type="date"
+                        value={parseDobText(dob)}
+                        onChange={(event) => updateDobFromPicker(event.target.value)}
+                        max={getTodayIsoDate()}
+                        aria-label="Select date of birth"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p>{formatDate(dob) || emptyText}</p>
+                )}
+              </ProfileRow>
+            </section>
+          </form>
         </div>
-
-        {/* ----action button---- */}
-        <div className="pt-8 mt-8 border-t border-ink/10 flex justify-center">
-          {
-            isEdit
-              ? <button
-                className="group flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/20 transition-all duration-300"
-                onClick={updateUserProfileData}
-              >
-                <FiCheck /> Save information
-              </button>
-              : <button
-                className="group flex items-center gap-2 border border-primary text-primary px-8 py-3 rounded-full font-medium hover:bg-primary hover:text-white transition-all duration-300"
-                onClick={() => setIsEdit(true)}
-              >
-                <FiEdit2 /> Edit profile
-              </button>
-          }
-        </div>
-      </div>
-    </motion.div>
+      </motion.main>
+    )
   );
 };
 

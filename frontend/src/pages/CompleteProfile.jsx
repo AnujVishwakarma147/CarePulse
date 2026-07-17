@@ -6,6 +6,7 @@ import axios from "axios";
 import { motion } from "motion/react";
 import { FiPhone, FiMapPin, FiCalendar, FiUser, FiArrowRight } from "react-icons/fi";
 import { HiBadgeCheck } from "react-icons/hi";
+import Avatar from "../components/Avatar";
 
 const CompleteProfile = () => {
   const { token, userData, loadUserProfileData, backendUrl } = useContext(AppContext);
@@ -65,9 +66,7 @@ const CompleteProfile = () => {
           </svg>
 
           <div className="relative z-10 flex items-center gap-3">
-            {userData?.image && (
-              <img className="w-12 h-12 rounded-full object-cover ring-2 ring-white/30" src={userData.image} alt="" />
-            )}
+            <Avatar name={userData?.name} email={userData?.email} image={userData?.image} size="w-12 h-12" className="ring-2 ring-white/30" />
             <div>
               <p className="text-white font-medium">{userData?.name}</p>
               <p className="text-white/60 text-sm">{userData?.email}</p>

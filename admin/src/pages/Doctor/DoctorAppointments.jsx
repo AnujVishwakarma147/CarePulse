@@ -1,138 +1,85 @@
-import { createContext, useState } from "react";
-import axios from "axios";
-import { toast } from "react-toastify";
+import { useContext, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { FiCalendar, FiCheck, FiX } from 'react-icons/fi'
+import { DoctorContext } from '../../context/DoctorContext'
+import { AppContext } from '../../context/AppContext'
 
-export const DoctorContext = createContext()
+const DoctorAppointments = () => {
+  const { dToken, appointments, getAppointments, confirmAppointment, completeAppointment, cancelAppointment } = useContext(DoctorContext)
+  const { slotDateFormat, currency } = useContext(AppContext)
 
-const DoctorContextProvider = (props) => {
+  const hasRealPhone = (phone) => phone && !/^0+$/.test(phone.replace(/\D/g, ''))
 
-    const backendUrl = import.meta.env.VITE_BACKEND_URL
+  useEffect(() => {
+    if (dToken) getAppointments()
+  }, [dToken])
 
-    const [dToken, setDToken] = useState(localStorage.getItem('dToken')?localStorage.getItem('dToken'):'')
-    const [appointments,setAppointments] = useState([])
-    const [dashData, setDashData] = useState(false)
-    const [profileData, setProfileData] = useState(false)
+  const status = (item) => {
+    if (item.cancelled) return <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>Cancelled</span>
+    if (item.isCompleted) return <span className='rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-600'>Completed</span>
+    if (item.status === 'Confirmed') return <span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600'>{item.payment ? 'Paid' : 'Confirmed'}</span>
+    return <span className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600'>Pending</span>
+  }
 
-    const getAppointments = async () => {
+  return (
+    <div className='m-5 w-full max-w-6xl md:m-8'>
+      <div className='mb-5 flex items-center gap-3'>
+        <FiCalendar className='text-xl text-primary' />
+        <h1 className='text-2xl font-display text-ink'>Appointments</h1>
+        <span className='text-sm text-muted'>{appointments.length} total</span>
+      </div>
 
-        try {
+      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className='min-h-80'>
+        {appointments.length === 0 ? (
+          <div className='grid min-h-80 place-items-center rounded-2xl border border-ink/5 bg-white text-center text-muted card-shadow'>
+            <div><FiCalendar className='mx-auto mb-3 text-4xl opacity-40' /><p>No appointments found</p></div>
+          </div>
+        ) : (
+          <div className='grid gap-6' style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))' }}>
+            {appointments.map((item, index) => (
+              <motion.div whileHover={{ y: -3 }} key={item._id} className='overflow-hidden rounded-2xl border border-ink/5 bg-white card-shadow transition-shadow hover:shadow-lg'>
+                <div className='flex items-start justify-between gap-4 border-b border-ink/5 p-5'>
+                  <div className='flex min-w-0 items-center gap-5'>
+                    <img src={item.userData?.image} alt={item.userData?.name} className='h-14 w-14 shrink-0 rounded-full bg-bg-tint object-cover ring-2 ring-primary/10' />
+                    <div className='min-w-0 pl-1'>
+                      <p className='truncate text-base font-semibold text-ink'>{item.userData?.name}</p>
+                      {hasRealPhone(item.userData?.phone) && <p className='mt-0.5 text-xs text-muted'>{item.userData.phone}</p>}
+                      <p className='mt-1 text-xs font-mono text-muted'>Appointment #{index + 1}</p>
+                    </div>
+                  </div>
+                  <div className='shrink-0'>{status(item)}</div>
+                </div>
 
-            const {data} = await axios.get(backendUrl+'/api/doctor/appointments',{headers:{dToken}})
-            if(data.success){
-                setAppointments(data.appointments)
-            }else{
-                toast.error(data.message)
-            }
+                <div className='flex flex-col gap-4 p-5 sm:flex-row'>
+                  <div className='flex-1 rounded-xl bg-bg-tint/70 px-4 py-3'>
+                    <p className='text-[11px] font-semibold uppercase tracking-wider text-muted'>Date &amp; Time</p>
+                    <p className='mt-1 text-sm font-medium text-ink'>{slotDateFormat(item.slotDate)}</p>
+                    <p className='text-sm text-primary'>{item.slotTime}</p>
+                  </div>
+                  <div className='flex-1 rounded-xl bg-bg-tint/70 px-4 py-3'>
+                    <p className='text-[11px] font-semibold uppercase tracking-wider text-muted'>Consultation</p>
+                    <p className='mt-1 text-lg font-semibold text-ink'>{currency}{item.amount}</p>
+                    <p className={`text-xs font-medium ${item.payment ? 'text-green-600' : 'text-amber-600'}`}>{item.payment ? 'Payment received' : 'Payment pending'}</p>
+                  </div>
+                </div>
 
-        } catch (error) {
-            toast.error(error.message)
-        }
-
-    }
-
-    // Naya function: Confirm Appointment
-    const confirmAppointment = async (appointmentId) => {
-        try {
-            const {data} = await axios.post(backendUrl+'/api/doctor/confirm-appointment',{appointmentId},{headers:{dToken}})
-            if(data.success){
-                toast.success(data.message)
-                getAppointments() // List ko refresh karega
-            }else{
-                toast.error(data.message)
-            }
-            
-        } catch (error) {
-            toast.error(error.message)
-        }
-    }
-
-    const completeAppointment = async (appointmentId) => {
-
-        try {
-
-            const {data} = await axios.post(backendUrl+'/api/doctor/complete-appointment',{appointmentId},{headers:{dToken}})
-            if(data.success){
-                toast.success(data.message)
-                getAppointments()
-            }else{
-                toast.error(data.message)
-            }
-            
-        } catch (error) {
-            toast.error(error.message)
-        }
-
-    }
-
-    const cancelAppointment = async (appointmentId) => {
-
-        try {
-
-            const {data} = await axios.post(backendUrl+'/api/doctor/cancel-appointment',{appointmentId},{headers:{dToken}})
-            if(data.success){
-                toast.success(data.message)
-                getAppointments()
-            }else{
-                toast.error(data.message)
-            }
-            
-        } catch (error) {
-            toast.error(error.message)
-        }
-
-    }
-
-    const getDashData = async () => {
-        try {
-
-            const {data} = await axios.get(backendUrl+'/api/doctor/dashboard',{headers:{dToken}})
-
-            if(data.success){
-                setDashData(data.dashData)
-            } else {
-                toast.error(data.message)
-            }
-            
-        } catch (error) {
-            toast.error(error.message)
-        }
-    }
-
-    const getProfileData = async () => {
-
-        try {
-
-            const {data} = await axios.get(backendUrl+'/api/doctor/profile',{headers:{dToken}})
-            if(data.success){
-                setProfileData(data.profileData)
-            }
-            
-        } catch (error) {
-            toast.error(error.message)
-        }
-
-    }
-
-    const value = {
-        dToken,setDToken,
-        backendUrl,
-        appointments,setAppointments,
-        getAppointments,
-        confirmAppointment, // Yahan export mein add kiya hai
-        completeAppointment,
-        cancelAppointment,
-        dashData,setDashData,
-        getDashData,
-        profileData,setProfileData,
-        getProfileData
-
-    }
-
-    return (
-        <DoctorContext.Provider value={value}>
-            {props.children}
-        </DoctorContext.Provider>
-    )
+                {!item.cancelled && !item.isCompleted && (
+                  <div className='flex items-center justify-end gap-2 border-t border-ink/5 bg-bg-tint/30 px-5 py-3.5'>
+                    <button onClick={() => cancelAppointment(item._id)} className='inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-50'><FiX /> Cancel</button>
+                    {item.status !== 'Confirmed' ? (
+                      <button onClick={() => confirmAppointment(item._id)} className='rounded-full bg-primary px-5 py-2 text-xs font-semibold text-white hover:bg-primary-dark'>Confirm appointment</button>
+                    ) : (
+                      <button onClick={() => completeAppointment(item._id)} className='inline-flex items-center gap-1.5 rounded-full bg-green-500 px-5 py-2 text-xs font-semibold text-white hover:bg-green-600'><FiCheck /> Mark complete</button>
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </motion.div>
+    </div>
+  )
 }
 
-export default DoctorContextProvider
+export default DoctorAppointments

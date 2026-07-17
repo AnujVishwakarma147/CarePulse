@@ -4,23 +4,37 @@ import { AppContext } from '../../context/AppContext'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { motion } from 'framer-motion'
-import { FiEdit2, FiCheck, FiMapPin, FiDollarSign, FiInfo, FiStar } from 'react-icons/fi'
+import { FiEdit2, FiCheck, FiMapPin, FiDollarSign, FiInfo, FiStar, FiCamera } from 'react-icons/fi'
 
 const DoctorProfile = () => {
   const { dToken, profileData, setProfileData, getProfileData, backendUrl } = useContext(DoctorContext)
   const { currency } = useContext(AppContext)
   const [isEdit, setIsEdit] = useState(false)
+  const [profileImage, setProfileImage] = useState(null)
+
+  const handleProfileImage = (event) => {
+    const file = event.target.files?.[0]
+    if (file && file.size > 10 * 1024 * 1024) {
+      toast.error('Image size zyada hai. Please 10 MB se kam size ki image upload karein.')
+      event.target.value = ''
+      setProfileImage(null)
+      return
+    }
+    setProfileImage(file || null)
+  }
 
   const updateProfile = async () => {
     try {
-      const updateData = {
-        address: profileData.address,
-        fees: profileData.fees,
-        available: profileData.available
-      }
+      const updateData = new FormData()
+      updateData.append('address', JSON.stringify(profileData.address))
+      updateData.append('fees', profileData.fees)
+      updateData.append('available', profileData.available)
+      if (profileImage) updateData.append('image', profileImage)
+
       const { data } = await axios.post(backendUrl + '/api/doctor/update-profile', updateData, { headers: { dToken } })
       if (data.success) {
         toast.success(data.message)
+        setProfileImage(null)
         setIsEdit(false)
         getProfileData()
       } else {
@@ -47,8 +61,21 @@ const DoctorProfile = () => {
         
         {/* Profile Image Card */}
         <div className='shrink-0'>
-          <div className='w-full sm:w-64 h-auto aspect-square rounded-2xl overflow-hidden bg-primary/5 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)]'>
-            <img className='w-full h-full object-cover' src={profileData.image} alt="Doctor Profile" />
+          <div className='relative w-full sm:w-64 h-auto aspect-square rounded-2xl overflow-hidden bg-primary/5 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)]'>
+            <img className='w-full h-full object-cover' src={profileImage ? URL.createObjectURL(profileImage) : profileData.image} alt="Doctor Profile" />
+            {isEdit && (
+              <label htmlFor='doctor-profile-image' className='absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/45 text-white cursor-pointer opacity-0 hover:opacity-100 transition-opacity'>
+                <FiCamera className='text-3xl' />
+                <span className='text-sm font-semibold'>Change photo</span>
+              </label>
+            )}
+            <input
+              id='doctor-profile-image'
+              type='file'
+              accept='image/jpeg,image/png,image/webp'
+              hidden
+              onChange={handleProfileImage}
+            />
           </div>
           
           <div className='mt-4 flex items-center justify-center gap-2 bg-white px-4 py-2.5 border border-slate-100 rounded-xl shadow-sm'>

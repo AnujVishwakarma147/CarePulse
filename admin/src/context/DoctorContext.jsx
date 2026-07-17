@@ -37,6 +37,7 @@ const DoctorContextProvider = (props) => {
             if(data.success){
                 toast.success(data.message)
                 getAppointments() // List ko refresh karega
+                getDashData()
             }else{
                 toast.error(data.message)
             }

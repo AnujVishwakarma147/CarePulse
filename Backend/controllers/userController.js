@@ -12,8 +12,8 @@ import nodemailer from 'nodemailer'
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
+        user: process.env.MAIL_USER,
+        pass: process.env.MAIL_PASS
     }
 });
 
@@ -161,20 +161,19 @@ const bookAppointment = async (req,res) => {
         
         await doctorModel.findByIdAndUpdate(docId,{slots_booked:slotsBooked})
         
-        // --- DOCTOR KO EMAIL BHEJNE KA LOGIC ---
-        try {
-            const mailOptions = {
-                from: process.env.EMAIL_USER,
-                to: docData.email,
-                subject: `New Appointment Request - ${userData.name}`,
-                text: `Hello Dr. ${docData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.\n\nPlease log in to your dashboard to confirm this appointment.`
-            };
-            await transporter.sendMail(mailOptions);
-        } catch (emailError) {
-            console.log("Email sending failed (but appointment booked): ", emailError.message);
-        }
-
         res.json({success:true, message:"Appointment Requested. Doctor will confirm soon."})
+
+        // Email is intentionally sent in the background so the booking response
+        // is not delayed by the mail provider.
+        const mailOptions = {
+            from: process.env.MAIL_USER,
+            to: docData.email,
+            subject: `New Appointment Request - ${userData.name}`,
+            text: `Hello Dr. ${docData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.\n\nPlease log in to your dashboard to confirm this appointment.`
+        }
+        transporter.sendMail(mailOptions).catch((emailError) => {
+            console.log("Email sending failed (but appointment booked): ", emailError.message)
+        })
         
     } catch (error) {
         console.log(error)
@@ -267,8 +266,40 @@ const verifyRazorpay = async (req,res) => {
         const orderInfo = await razorpayInstance.orders.fetch(razorpay_order_id)
 
         if(orderInfo.status === 'paid'){
-            await appointmentModel.findByIdAndUpdate(orderInfo.receipt,{payment:true})
+            const appointmentData = await appointmentModel.findById(orderInfo.receipt)
+            if (!appointmentData) {
+                return res.json({ success: false, message: 'Appointment not found' })
+            }
+
+            const shouldNotify = !appointmentData.payment
+            appointmentData.payment = true
+            await appointmentData.save()
             res.json({success:true, message:"Payment Successful"})
+
+            if (shouldNotify) {
+                const paymentDetails = `Amount: ₹${appointmentData.amount}\nAppointment: ${appointmentData.slotDate} at ${appointmentData.slotTime}\nPayment ID: ${req.body.razorpay_payment_id || 'Online payment'}`
+
+                Promise.allSettled([
+                    transporter.sendMail({
+                        from: process.env.MAIL_USER,
+                        to: appointmentData.userData.email,
+                        subject: 'Payment Successful - Appointment Confirmed',
+                        text: `Hello ${appointmentData.userData.name},\n\nYour appointment payment has been received successfully.\n\nDoctor: ${appointmentData.docData.name}\n${paymentDetails}\n\nThank you,\nPrescripto`
+                    }),
+                    transporter.sendMail({
+                        from: process.env.MAIL_USER,
+                        to: appointmentData.docData.email,
+                        subject: 'Patient Payment Received',
+                        text: `Hello ${appointmentData.docData.name},\n\nPayment has been completed for the following appointment.\n\nPatient: ${appointmentData.userData.name}\n${paymentDetails}\n\nPrescripto`
+                    })
+                ]).then((results) => {
+                    results.forEach((result, index) => {
+                        if (result.status === 'rejected') {
+                            console.log(`${index === 0 ? 'User' : 'Doctor'} payment email failed:`, result.reason?.message)
+                        }
+                    })
+                })
+            }
         }else{
             res.json({success:false, message:"Payment failed"})
         }

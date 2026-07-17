@@ -2,7 +2,7 @@ import React, { useState, useContext, useEffect } from "react";
 import { AppContext } from "../context/AppContext";
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from 'motion/react';
 import { FiUser, FiMail, FiLock, FiArrowRight, FiClock, FiShield, FiCalendar, FiKey, FiEye, FiEyeOff } from 'react-icons/fi';
 import { HiBadgeCheck } from 'react-icons/hi';
@@ -31,12 +31,15 @@ const highlights = [
   }
 ];
 
+const authModes = ['Login', 'Sign Up'];
+
 const Login = () => {
   const { backendUrl, setToken } = useContext(AppContext);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // 'Sign Up' | 'Login' | 'Forgot' | 'Reset'
-  const [state, setState] = useState("Sign Up");
+  const [state, setState] = useState(searchParams.get('mode') === 'login' ? 'Login' : 'Sign Up');
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -59,6 +62,15 @@ const Login = () => {
     return () => clearInterval(timer);
   }, [otpCooldown]);
 
+  useEffect(() => {
+    const mode = searchParams.get('mode');
+    if (mode === 'login') {
+      setState('Login');
+    } else if (mode === 'signup') {
+      setState('Sign Up');
+    }
+  }, [searchParams]);
+
   // Handle the redirect back from Google OAuth: /login?token=... or /login?error=...
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -72,9 +84,19 @@ const Login = () => {
       navigate('/', { replace: true });
     } else if (googleError) {
       toast.error('Google login failed. Please try again.');
-      navigate('/login', { replace: true });
+      navigate('/login?mode=login', { replace: true });
     }
   }, []);
+
+  const setAuthMode = (mode) => {
+    setState(mode);
+    setOtp("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setResetToken("");
+    setResetEmail("");
+    setSearchParams({ mode: mode === 'Login' ? 'login' : 'signup' }, { replace: true });
+  };
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
@@ -97,6 +119,7 @@ const Login = () => {
         if (data.success) {
           localStorage.setItem('token', data.token);
           setToken(data.token);
+          toast.success("Logged in successfully");
           navigate('/');
         } else {
           toast.error(data.message);
@@ -142,7 +165,7 @@ const Login = () => {
           );
           if (data.success) {
             toast.success("Password changed — please log in");
-            setState('Login');
+            setAuthMode('Login');
             setPassword("");
             setOtp("");
             setNewPassword("");
@@ -221,6 +244,24 @@ const Login = () => {
             <span className='flex items-center gap-2 font-mono text-[11px] uppercase text-primary bg-bg-tint px-3 py-1 rounded-full w-fit'>
               <HiBadgeCheck /> Prescripto Account
             </span>
+
+            {(state === "Sign Up" || state === "Login") && (
+              <div className="grid grid-cols-2 rounded-full border border-ink/10 bg-bg-tint p-1">
+                {authModes.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setAuthMode(mode)}
+                    className={`rounded-full px-4 py-2 text-sm font-semibold transition-all ${state === mode
+                      ? 'bg-white text-primary card-shadow'
+                      : 'text-muted hover:text-primary'
+                      }`}
+                  >
+                    {mode === 'Sign Up' ? 'Create Account' : 'Login'}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <AnimatePresence mode="wait">
               <motion.p
@@ -358,13 +399,13 @@ const Login = () => {
 
             <p className='text-muted text-sm text-center mt-1'>
               {state === "Sign Up" && (
-                <span className="cursor-pointer" onClick={() => setState("Login")}>Already have an account? <span className="text-primary font-medium">Login here</span></span>
+                <span className="cursor-pointer" onClick={() => setAuthMode("Login")}>Already have an account? <span className="text-primary font-medium">Login here</span></span>
               )}
               {state === "Login" && (
-                <span className="cursor-pointer" onClick={() => setState("Sign Up")}>Don't have an account? <span className="text-primary font-medium">Sign up here</span></span>
+                <span className="cursor-pointer" onClick={() => setAuthMode("Sign Up")}>Don't have an account? <span className="text-primary font-medium">Sign up here</span></span>
               )}
               {(state === "Forgot" || state === "Reset") && (
-                <span className="cursor-pointer" onClick={() => { setState("Login"); setResetToken(""); setOtp(""); }}>Back to <span className="text-primary font-medium">Login</span></span>
+                <span className="cursor-pointer" onClick={() => setAuthMode("Login")}>Back to <span className="text-primary font-medium">Login</span></span>
               )}
             </p>
           </form>

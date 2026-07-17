@@ -1,6 +1,7 @@
 import express from 'express'
 import { doctorList, loginDoctor, appointmentsDoctor, appointmentComplete, appointmentCancel, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm } from '../controllers/doctorController.js'
 import authDoctor from '../middlewares/authDoctor.js'
+import upload from '../middlewares/multer.js'
 
 const doctorRouter = express.Router()
 
@@ -15,6 +16,6 @@ doctorRouter.post('/confirm-appointment', authDoctor, appointmentConfirm)
 
 doctorRouter.get('/dashboard', authDoctor, doctorDashboard)
 doctorRouter.get('/profile', authDoctor, doctorProfile)
-doctorRouter.post('/update-profile', authDoctor, updateDoctorProfile)    
+doctorRouter.post('/update-profile', authDoctor, upload.single('image'), updateDoctorProfile)
 
 export default doctorRouter

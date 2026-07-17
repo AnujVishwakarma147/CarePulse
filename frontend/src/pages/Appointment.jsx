@@ -19,6 +19,7 @@ const Appointment = () => {
   const [docSlots, setDocSlots] = useState([])
   const [slotIndex, setSlotIndex] = useState(0)
   const [slotTime, setSlotTime] = useState('')
+  const [isBooking, setIsBooking] = useState(false)
 
   const fetchDocInfo = async () => {
     const docInfo = doctors.find(doc => doc._id === docId)
@@ -82,6 +83,7 @@ const Appointment = () => {
     }
 
     try {
+      setIsBooking(true)
       const date = docSlots[slotIndex][0].dateTime
 
       let day = date.getDate()
@@ -101,6 +103,8 @@ const Appointment = () => {
     } catch (error) {
       console.log(error)
       toast.error(error.message)
+    } finally {
+      setIsBooking(false)
     }
   }
 
@@ -124,7 +128,7 @@ const Appointment = () => {
         className='flex flex-col sm:flex-row gap-4'
       >
         <div>
-          <img className='bg-bg-tint w-full sm:max-w-72 rounded-2xl card-shadow' src={docInfo.image} alt="" />
+          <img className='bg-bg-tint w-full h-64 sm:w-72 sm:h-72 object-cover object-[center_10%] rounded-2xl card-shadow' src={docInfo.image} alt={docInfo.name} />
         </div>
 
         <div className='flex-1 border border-ink/5 rounded-2xl p-8 py-7 bg-white mx-2 sm:mx-0 -mt-16 sm:mt-0 card-shadow'>
@@ -188,10 +192,10 @@ const Appointment = () => {
 
         <button
           onClick={bookAppointment}
-          disabled={!slotTime}
+          disabled={!slotTime || isBooking}
           className='bg-primary text-white text-sm font-semibold px-14 py-3.5 rounded-full my-8 hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300'
         >
-          Book an appointment
+          {isBooking ? 'Booking...' : 'Book an appointment'}
         </button>
       </motion.div>
 

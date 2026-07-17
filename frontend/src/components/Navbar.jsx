@@ -4,14 +4,17 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { HiMenu, HiX, HiChevronDown } from 'react-icons/hi';
-import { FiUser, FiCalendar, FiLogOut } from 'react-icons/fi';
+import { FiUser, FiCalendar, FiLogOut, FiLogIn, FiUserPlus, FiShield } from 'react-icons/fi';
 import Avatar from './Avatar';
+
+const adminPanelUrl = import.meta.env.VITE_ADMIN_PANEL_URL || 'http://localhost:5174';
 
 const navLinks = [
   { to: '/', label: 'Home' },
   { to: '/doctors', label: 'All Doctors' },
   { to: '/about', label: 'About' },
   { to: '/contact', label: 'Contact' },
+  { to: '/privacy-policy', label: 'Privacy Policy', shortLabel: 'Privacy' },
 ];
 
 const Navbar = () => {
@@ -42,39 +45,53 @@ const Navbar = () => {
   const logout = () => {
     setToken(false)
     localStorage.removeItem('token')
-    navigate('/login')
+    navigate('/login?mode=login')
+  }
+
+  const openAdminPanel = () => {
+    window.location.href = adminPanelUrl
   }
 
   return (
     <>
-      <div className={`sticky top-0 z-30 w-screen ml-[calc(-50vw+50%)] mr-[calc(-50vw+50%)] px-4 sm:px-[10%] mb-5 transition-all duration-300 ${scrolled ? 'glass card-shadow' : 'bg-transparent'}`}>
-        <div className='flex items-center justify-between py-4 border-b border-ink/5'>
+      <div className={`sticky top-0 z-30 w-screen ml-[calc(-50vw+50%)] mr-[calc(-50vw+50%)] px-4 sm:px-6 lg:px-8 xl:px-12 2xl:px-16 mb-6 transition-all duration-300 ${scrolled ? 'glass card-shadow' : 'bg-white/60 backdrop-blur-xl'}`}>
+        <div className='flex items-center justify-between py-3.5 border-b border-ink/5'>
 
           <div onClick={() => navigate('/')} className='flex items-center gap-2 cursor-pointer'>
-            <img className='w-9' src={assets.logo} alt="" />
+            <span className='grid h-10 w-10 place-items-center rounded-2xl bg-white ring-1 ring-ink/8 card-shadow'>
+              <img className='w-7' src={assets.logo} alt="" />
+            </span>
             <span className='font-display text-xl sm:text-2xl text-primary-dark tracking-tight'>Prescripto</span>
           </div>
 
-          <ul className='hidden md:flex items-center gap-8 font-medium text-[15px] text-ink/80'>
+          <ul className='hidden md:flex items-center gap-2 lg:gap-3 xl:gap-4 text-sm font-semibold text-ink/72'>
             {navLinks.map((link) => (
-              <NavLink key={link.to} to={link.to} className='relative py-1'>
+              <NavLink key={link.to} to={link.to} end={link.to === '/'} className='relative'>
                 {({ isActive }) => (
-                  <div className='flex flex-col items-center gap-1.5'>
-                    <span className={isActive ? 'text-primary' : 'hover:text-primary transition-colors'}>{link.label}</span>
+                  <div className={`relative flex items-center gap-2 rounded-full px-3 py-2 transition-all duration-300 ${isActive ? 'bg-bg-tint text-primary ring-1 ring-primary/12 shadow-[0_10px_22px_-18px_rgba(11,43,38,0.55)]' : 'hover:bg-white hover:text-primary hover:ring-1 hover:ring-ink/8'}`}>
+                    <span className='relative whitespace-nowrap'>{link.shortLabel || link.label}</span>
                     {isActive && (
-                      <motion.div layoutId="nav-underline" className='h-0.75 w-5 rounded-full bg-accent' />
+                      <span className='relative h-1.5 w-1.5 rounded-full bg-accent' />
                     )}
                   </div>
                 )}
               </NavLink>
             ))}
+            <button
+              type='button'
+              onClick={openAdminPanel}
+              className='inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white px-3.5 py-2 text-primary transition-all duration-300 hover:bg-bg-tint hover:ring-1 hover:ring-primary/15'
+            >
+              <FiShield />
+              <span className='whitespace-nowrap'>Admin Panel</span>
+            </button>
           </ul>
 
-          <div className='flex items-center gap-4'>
+          <div className='flex items-center gap-2.5'>
             {
               token && userData
                 ? <div ref={profileRef} onClick={() => setShowProfile(!showProfile)} className='flex items-center gap-2.5 cursor-pointer relative'>
-                  <Avatar name={userData.name} image={userData.image} size='w-9 h-9' className='ring-2 ring-primary/20' />
+                  <Avatar name={userData.name} email={userData.email} image={userData.image} size='w-9 h-9' className='ring-2 ring-primary/20' />
                   <HiChevronDown className={`text-ink/60 transition-transform duration-300 ${showProfile ? 'rotate-180' : ''}`} />
                   <AnimatePresence>
                     {showProfile && (
@@ -86,7 +103,7 @@ const Navbar = () => {
                         className='absolute top-12 right-0 text-sm font-medium text-ink z-20 min-w-64 bg-white rounded-2xl card-shadow overflow-hidden'
                       >
                         <div className='flex items-center gap-3 px-5 py-4 bg-bg-tint'>
-                          <Avatar name={userData.name} image={userData.image} size='w-11 h-11' textSize='text-base' />
+                          <Avatar name={userData.name} email={userData.email} image={userData.image} size='w-11 h-11' textSize='text-base' />
                           <div className='min-w-0'>
                             <p className='text-ink truncate'>{userData.name}</p>
                             <p className='text-xs text-muted font-normal truncate'>{userData.email}</p>
@@ -103,7 +120,23 @@ const Navbar = () => {
                     )}
                   </AnimatePresence>
                 </div>
-                : <button onClick={() => navigate('/login')} className='hidden md:inline-flex items-center bg-primary text-white px-6 py-2.5 rounded-full font-medium hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/20 transition-all duration-300'>Create Account</button>
+                : <div className='hidden md:flex items-center gap-3 text-sm font-semibold'>
+                  <button
+                    onClick={() => navigate('/login?mode=login')}
+                    className='inline-flex items-center gap-2 rounded-full border border-primary/15 bg-white px-3.5 lg:px-4 py-2 text-primary shadow-[0_10px_24px_-20px_rgba(11,43,38,0.4)] hover:border-primary/35 hover:bg-bg-tint transition-all duration-300'
+                  >
+                    <FiLogIn />
+                    Sign in
+                  </button>
+                  <span className='text-muted text-xs font-medium'>or</span>
+                  <button
+                    onClick={() => navigate('/login?mode=signup')}
+                    className='inline-flex items-center gap-1.5 bg-primary text-white px-3.5 lg:px-4 py-2 rounded-full font-semibold hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/20 transition-all duration-300'
+                  >
+                    <FiUserPlus />
+                    <span>Create account</span>
+                  </button>
+                </div>
             }
             <button onClick={() => setShowMenu(true)} className='md:hidden text-2xl text-ink'>
               <HiMenu />
@@ -131,15 +164,34 @@ const Navbar = () => {
                   key={link.to}
                   onClick={() => setShowMenu(false)}
                   to={link.to}
+                  end={link.to === '/'}
                   className={({ isActive }) => `px-4 py-3 rounded-xl ${isActive ? 'bg-primary text-white' : 'text-ink/80'}`}
                 >
                   {link.label}
                 </NavLink>
               ))}
+              <button
+                type='button'
+                onClick={() => { setShowMenu(false); openAdminPanel(); }}
+                className='mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-primary/20 px-4 py-3 text-primary font-semibold'
+              >
+                <FiShield /> Admin Panel
+              </button>
               {!token && (
-                <button onClick={() => { setShowMenu(false); navigate('/login'); }} className='mt-4 bg-primary text-white px-6 py-3 rounded-full font-medium'>
-                  Create Account
-                </button>
+                <div className='mt-4 grid grid-cols-2 gap-3'>
+                  <button
+                    onClick={() => { setShowMenu(false); navigate('/login?mode=login'); }}
+                    className='inline-flex items-center justify-center gap-2 rounded-full border border-primary/20 px-4 py-3 text-primary font-semibold'
+                  >
+                    <FiLogIn /> Login
+                  </button>
+                  <button
+                    onClick={() => { setShowMenu(false); navigate('/login?mode=signup'); }}
+                    className='inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-3 text-white font-semibold'
+                  >
+                    <FiUserPlus /> Create
+                  </button>
+                </div>
               )}
             </ul>
           </motion.div>

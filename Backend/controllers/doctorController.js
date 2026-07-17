@@ -3,15 +3,49 @@ import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import appointmentModel from "../models/appointmentModel.js"
 import nodemailer from 'nodemailer' // Mail bhejne ke liye add kiya
+import { v2 as cloudinary } from 'cloudinary'
+import sharp from 'sharp'
+
+const uploadCompressedDoctorImage = async (imagePath) => {
+    const imageBuffer = await sharp(imagePath)
+        .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 85 })
+        .toBuffer()
+
+    return new Promise((resolve, reject) => {
+        const upload = cloudinary.uploader.upload_stream(
+            { resource_type: 'image', folder: 'prescripto/doctors' },
+            (error, result) => error ? reject(error) : resolve(result)
+        )
+        upload.end(imageBuffer)
+    })
+}
 
 // Email Transporter Setup
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
+        user: process.env.MAIL_USER,
+        pass: process.env.MAIL_PASS
     }
 });
+
+const isBcryptHash = (value) => /^\$2[aby]\$\d{2}\$/.test(value || '')
+
+const verifyDoctorPassword = async (doctor, password) => {
+    if (isBcryptHash(doctor.password)) {
+        return bcrypt.compare(password, doctor.password)
+    }
+
+    if (doctor.password === password) {
+        const salt = await bcrypt.genSalt(10)
+        doctor.password = await bcrypt.hash(password, salt)
+        await doctor.save()
+        return true
+    }
+
+    return false
+}
 
 // API to change doctor availability
 const changeAvailablity = async (req, res) => {
@@ -45,8 +79,9 @@ const loginDoctor = async (req, res) => {
     try {
         const { email, password } = req.body
         const normalizedEmail = email?.trim().toLowerCase()
+        const normalizedPassword = typeof password === 'string' ? password.trim() : ''
 
-        if (!normalizedEmail || !password) {
+        if (!normalizedEmail || !normalizedPassword) {
             return res.json({ success: false, message: 'Invalid credentials' })
         }
         const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -56,7 +91,7 @@ const loginDoctor = async (req, res) => {
         if (!doctor) {
             return res.json({ success: false, message: 'Invalid credentials' })
         }
-        const isMatch = await bcrypt.compare(password, doctor.password)
+        const isMatch = await verifyDoctorPassword(doctor, normalizedPassword)
         if (isMatch) {
             const token = jwt.sign({ id: doctor._id }, process.env.JWT_SECRET)
             res.json({ success: true, token })
@@ -90,25 +125,26 @@ const appointmentConfirm = async (req, res) => {
         const appointmentData = await appointmentModel.findById(appointmentId)
 
         if (appointmentData && appointmentData.docId === docId) {
+            const confirmedAt = Date.now()
+
             await appointmentModel.findByIdAndUpdate(appointmentId, { 
                 status: 'Confirmed', 
-                confirmedAt: Date.now() // Timestamp save ho gaya
+                confirmedAt
             })
 
-            // --- USER KO EMAIL BHEJNE KA LOGIC ---
-            try {
-                const mailOptions = {
-                    from: process.env.EMAIL_USER,
-                    to: appointmentData.userData.email,
-                    subject: `Appointment Confirmed - Please Pay Now`,
-                    text: `Hello ${appointmentData.userData.name},\n\nYour appointment with Dr. ${appointmentData.docData.name} on ${appointmentData.slotDate} at ${appointmentData.slotTime} has been CONFIRMED.\n\nPlease log in to your Prescripto account and complete the payment within 1 hour. If payment is not received, your appointment will be automatically cancelled.\n\nThank you!`
-                };
-                await transporter.sendMail(mailOptions);
-            } catch (emailError) {
-                console.log("Email sending failed to user: ", emailError.message);
-            }
+            res.json({ success: true, message: 'Appointment confirmed successfully' })
 
-            res.json({ success: true, message: 'Appointment Confirmed & Email Sent' })
+            // Send the notification in the background so the confirmation UI
+            // does not wait for the email provider.
+            const mailOptions = {
+                from: process.env.MAIL_USER,
+                to: appointmentData.userData.email,
+                subject: `Appointment Confirmed - Payment Required`,
+                text: `Hello ${appointmentData.userData.name},\n\nGood news! ${appointmentData.docData.name} has confirmed your appointment on ${appointmentData.slotDate} at ${appointmentData.slotTime}.\n\nPlease log in to your Prescripto account and complete the payment within 1 hour. If payment is not completed within 1 hour, your appointment will be automatically cancelled.\n\nThank you,\nPrescripto`
+            }
+            transporter.sendMail(mailOptions).catch((emailError) => {
+                console.log("Email sending failed to user: ", emailError.message)
+            })
         } else {
             res.json({ success: false, message: 'Confirmation Failed' })
         }
@@ -206,7 +242,18 @@ const updateDoctorProfile = async (req, res) => {
     try {
         const docId = req.docId
         const { fees, address, available } = req.body
-        await doctorModel.findByIdAndUpdate(docId, { fees, address, available })
+        const updateData = {
+            fees: Number(fees),
+            address: typeof address === 'string' ? JSON.parse(address) : address,
+            available: available === true || available === 'true'
+        }
+
+        if (req.file) {
+            const imageUpload = await uploadCompressedDoctorImage(req.file.path)
+            updateData.image = imageUpload.secure_url
+        }
+
+        await doctorModel.findByIdAndUpdate(docId, updateData, { runValidators: true })
         res.json({ success: true, message: 'Profile Updated' })
     } catch (error) {
         console.log(error)

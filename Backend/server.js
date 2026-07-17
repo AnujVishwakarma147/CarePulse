@@ -11,6 +11,9 @@ import './Config/passport.js'
 import authRouter from './routes/authRoute.js'
 import cron from 'node-cron' 
 import appointmentModel from './models/appointmentModel.js'
+import doctorModel from './models/doctorModel.js'
+import multer from 'multer'
+import passwordResetRouter from './routes/passwordResetRoute.js'
 
 const requiredEnvVars = [
     'MONGODB_URI', 'JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD',
@@ -41,6 +44,7 @@ app.use('/api/admin', adminRouter)
 app.use('/api/doctor', doctorRouter)
 app.use('/api/user', userRouter)
 app.use('/api/auth', authRouter)
+app.use('/api/password-reset', passwordResetRouter)
 
 app.get('/', (req, res) => {
     res.send('API WORKING')
@@ -64,6 +68,14 @@ cron.schedule('* * * * *', async () => {
                 appt.status = 'Cancelled';
                 appt.cancelled = true;
                 await appt.save();
+
+                const docData = await doctorModel.findById(appt.docId)
+                const slotsBooked = docData?.slots_booked || {}
+                if (slotsBooked[appt.slotDate]) {
+                    slotsBooked[appt.slotDate] = slotsBooked[appt.slotDate].filter(slot => slot !== appt.slotTime)
+                    await doctorModel.findByIdAndUpdate(appt.docId, { slots_booked: slotsBooked })
+                }
+
                 console.log(`Auto-cancelled expired appointment: ${appt._id}`);
                 
             }
@@ -81,6 +93,18 @@ app.use((req, res) => {
 
 app.use((err, req, res, next) => {
     console.error(err)
+
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({
+            success: false,
+            message: 'Image size zyada hai. Please 10 MB se kam size ki image upload karein.'
+        })
+    }
+
+    if (err.message === 'Only JPEG, PNG, and WEBP images are allowed') {
+        return res.status(400).json({ success: false, message: err.message })
+    }
+
     res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
 })
 

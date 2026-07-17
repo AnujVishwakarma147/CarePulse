@@ -66,11 +66,23 @@ body {
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
+
+  .hero-photo-premium {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.22) 12%, rgba(0, 0, 0, 0.82) 30%, #000 48%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.22) 12%, rgba(0, 0, 0, 0.82) 30%, #000 48%);
+  }
 }
 
 @media (max-width: 740px) {
   .active p {
     @apply text-white bg-primary;
+  }
+
+  .hero-photo-premium {
+    top: auto;
+    height: 48%;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 18%, #000 38%);
+    mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 18%, #000 38%);
   }
 }
 

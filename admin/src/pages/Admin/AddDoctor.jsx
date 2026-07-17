@@ -1,7 +1,7 @@
 import React, { useContext, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  FiUser, FiMail, FiLock, FiClock, FiDollarSign,
+  FiUser, FiMail, FiLock, FiClock,
   FiBookOpen, FiMapPin, FiFileText, FiUploadCloud, FiArrowRight
 } from 'react-icons/fi'
 import { AdminContext } from '../../context/AdminContext'
@@ -36,6 +36,17 @@ const AddDoctor = () => {
   const [address2, setAddress2] = useState('')
 
   const { backendUrl, aToken } = useContext(AdminContext)
+
+  const handleDoctorImage = (event) => {
+    const file = event.target.files?.[0]
+    if (file && file.size > 10 * 1024 * 1024) {
+      toast.error('Image size zyada hai. Please 10 MB se kam size ki image upload karein.')
+      event.target.value = ''
+      setDocImg(false)
+      return
+    }
+    setDocImg(file || false)
+  }
 
   const onSubmitHandler = async (event) => {
     event.preventDefault()
@@ -109,7 +120,7 @@ const AddDoctor = () => {
               )}
             </div>
           </label>
-          <input onChange={(e) => setDocImg(e.target.files[0])} type="file" id="doc-img" accept="image/*" hidden />
+          <input onChange={handleDoctorImage} type="file" id="doc-img" accept="image/jpeg,image/png,image/webp" hidden />
           <div>
             <p className="text-ink font-medium">Upload doctor picture</p>
             <p className="text-muted text-sm">PNG or JPG, square image looks best</p>
@@ -147,7 +158,7 @@ const AddDoctor = () => {
               </select>
             </Field>
 
-            <Field icon={<FiDollarSign />} label="Fees">
+            <Field icon={<span className="font-semibold">₹</span>} label="Fees">
               <input onChange={(e) => setFees(e.target.value)} value={fees} className={inputCls} type="number" placeholder="Consultation fee" required />
             </Field>
 
@@ -164,6 +175,13 @@ const AddDoctor = () => {
                 <option value="Pediatricians">Pediatricians</option>
                 <option value="Neurologist">Neurologist</option>
                 <option value="Gastroenterologist">Gastroenterologist</option>
+                <option value="Eye Specialist">Eye Specialist</option>
+                <option value="Cardiologist">Cardiologist</option>
+                <option value="Dentist">Dentist</option>
+                <option value="ENT Specialist">ENT Specialist</option>
+                <option value="Orthopedic Surgeon">Orthopedic Surgeon</option>
+                <option value="Psychiatrist">Psychiatrist</option>
+                <option value="Urologist">Urologist</option>
               </select>
             </div>
 

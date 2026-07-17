@@ -5,6 +5,7 @@ import doctorModel from "../models/doctorModel.js"
 import jwt from 'jsonwebtoken'
 import appointmentModel from "../models/appointmentModel.js"
 import userModel from "../models/userModel.js"
+import adminModel from "../models/adminModel.js"
 
 // API for adding doctor
 const addDoctor = async (req,res)=>{
@@ -69,7 +70,11 @@ const loginAdmin = async(req,res) => {
         const normalizedEmail = email?.trim().toLowerCase()
         const normalizedPassword = password?.trim()
 
-        if(normalizedEmail === process.env.ADMIN_EMAIL?.trim().toLowerCase() && normalizedPassword === process.env.ADMIN_PASSWORD?.trim()){
+        const storedAdmin = await adminModel.findOne({ email: normalizedEmail })
+        const storedMatch = storedAdmin ? await bcrypt.compare(normalizedPassword, storedAdmin.password) : false
+        const envMatch = !storedAdmin && normalizedEmail === process.env.ADMIN_EMAIL?.trim().toLowerCase() && normalizedPassword === process.env.ADMIN_PASSWORD?.trim()
+
+        if(storedMatch || envMatch){
             const token = jwt.sign({ role: 'admin', email: normalizedEmail }, process.env.JWT_SECRET, { expiresIn: '1d' })
             res.json({success:true,token})
         }else{

@@ -4,7 +4,7 @@ import { DoctorContext } from '../context/DoctorContext'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { motion } from 'framer-motion'
-import { FiMail, FiLock, FiArrowRight, FiShield, FiUser, FiEye, FiEyeOff } from 'react-icons/fi'
+import { FiMail, FiLock, FiArrowRight, FiShield, FiUser, FiEye, FiEyeOff, FiKey } from 'react-icons/fi'
 
 const Field = ({ icon, label, children }) => (
   <div className="flex-1 flex flex-col gap-1.5 w-full">
@@ -23,15 +23,62 @@ const Login = () => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false) 
+  const [mode, setMode] = useState('login')
+  const [otp, setOtp] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [resetToken, setResetToken] = useState('')
+  const [loading, setLoading] = useState(false)
   
   const { setAToken, backendUrl } = useContext(AdminContext)
   const { setDToken } = useContext(DoctorContext)
 
   const onSubmitHandler = async (event) => {
     event.preventDefault()
+    const cleanEmail = email.trim().toLowerCase()
+    const cleanPassword = password.trim()
+
     try {
+      setLoading(true)
+      const role = state.toLowerCase()
+
+      if (mode === 'request') {
+        const { data } = await axios.post(`${backendUrl}/api/password-reset/${role}/request`, { email: cleanEmail })
+        if (data.success) {
+          toast.success(data.message)
+          setMode('verify')
+        } else toast.error(data.message)
+        return
+      }
+
+      if (mode === 'verify') {
+        const { data } = await axios.post(`${backendUrl}/api/password-reset/${role}/verify`, { email: cleanEmail, otp })
+        if (data.success) {
+          toast.success(data.message)
+          setResetToken(data.resetToken)
+          setMode('reset')
+        } else toast.error(data.message)
+        return
+      }
+
+      if (mode === 'reset') {
+        const { data } = await axios.post(`${backendUrl}/api/password-reset/${role}/reset`, {
+          email: cleanEmail,
+          newPassword: cleanPassword,
+          confirmPassword: confirmPassword.trim(),
+          resetToken
+        })
+        if (data.success) {
+          toast.success(data.message)
+          setMode('login')
+          setPassword('')
+          setConfirmPassword('')
+          setOtp('')
+        } else toast.error(data.message)
+        return
+      }
+
       if (state === 'Admin') {
-        const { data } = await axios.post(backendUrl + '/api/admin/login', { email, password })
+        const { data } = await axios.post(backendUrl + '/api/admin/login', { email: cleanEmail, password: cleanPassword })
         if (data.success) {
           localStorage.setItem('aToken', data.token)
           setAToken(data.token);
@@ -39,7 +86,7 @@ const Login = () => {
           toast.error(data.message)
         }
       } else {
-        const { data } = await axios.post(backendUrl + '/api/doctor/login', { email, password })
+        const { data } = await axios.post(backendUrl + '/api/doctor/login', { email: cleanEmail, password: cleanPassword })
         if (data.success) {
           localStorage.setItem('dToken', data.token)
           setDToken(data.token);
@@ -48,9 +95,24 @@ const Login = () => {
         }
       }
     } catch (error) {
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
+    } finally {
+      setLoading(false)
     }
   }
+
+  const switchRole = (nextRole) => {
+    setState(nextRole)
+    setMode('login')
+    setEmail('')
+    setPassword('')
+    setOtp('')
+    setConfirmPassword('')
+    setResetToken('')
+  }
+
+  const modeTitle = mode === 'login' ? 'Login' : mode === 'request' ? 'Forgot Password' : mode === 'verify' ? 'Verify OTP' : 'New Password'
+  const buttonText = mode === 'login' ? 'Login' : mode === 'request' ? 'Send OTP' : mode === 'verify' ? 'Verify OTP' : 'Change Password'
 
   return (
     <div className='min-h-[80vh] flex items-center justify-center p-5 z-10'>
@@ -66,17 +128,24 @@ const Login = () => {
             {state === 'Admin' ? <FiShield /> : <FiUser />}
           </div>
           <p className='text-2xl font-semibold text-slate-800'>
-            <span className='text-primary'>{state}</span> Login
+            <span className='text-primary'>{state}</span> {modeTitle}
           </p>
-          <p className='text-sm text-slate-500 mt-1'>Please sign in to continue</p>
+          <p className='text-sm text-slate-500 mt-1'>{mode === 'login' ? 'Please sign in to continue' : mode === 'request' ? 'OTP will be sent to your registered email' : mode === 'verify' ? 'Enter the 6-digit OTP from your email' : 'Create a strong new password'}</p>
         </div>
 
         <Field icon={<FiMail />} label="Email Address">
-          <input onChange={(e) => setEmail(e.target.value)} value={email} className={inputCls} type="email" placeholder="admin@prescripto.com" required />
+          <input onChange={(e) => setEmail(e.target.value)} value={email} className={inputCls} type="email" placeholder="admin@prescripto.com" required disabled={mode === 'verify' || mode === 'reset'} />
         </Field>
 
+        {mode === 'verify' && (
+          <Field icon={<FiKey />} label="6-digit OTP">
+            <input onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} value={otp} className={inputCls} inputMode="numeric" placeholder="000000" minLength={6} required />
+          </Field>
+        )}
+
+        {(mode === 'login' || mode === 'reset') && (
         <div className="flex-1 flex flex-col gap-1.5 w-full">
-          <p className="text-sm font-medium text-slate-600">Password</p>
+          <p className="text-sm font-medium text-slate-600">{mode === 'reset' ? 'New Password' : 'Password'}</p>
           <div className="relative">
             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><FiLock /></span>
             <input 
@@ -95,20 +164,34 @@ const Login = () => {
             </span>
           </div>
         </div>
+        )}
+
+        {mode === 'reset' && (
+          <Field icon={<FiLock />} label="Confirm Password">
+            <input onChange={(e) => setConfirmPassword(e.target.value)} value={confirmPassword} className={inputCls} type="password" placeholder="••••••••" minLength={8} required />
+          </Field>
+        )}
+
+        {mode === 'login' && (
+          <button type='button' onClick={() => setMode('request')} className='self-end -mt-4 text-sm font-medium text-primary hover:underline'>Forgot password?</button>
+        )}
 
         <motion.button 
           whileHover={{ y: -1 }}
           whileTap={{ scale: 0.98 }}
-          className='flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white w-full py-3 rounded-xl text-base font-medium transition-colors shadow-[0_4px_14px_0_rgba(95,111,255,0.39)]'
+          disabled={loading}
+          className='flex items-center justify-center gap-2 bg-primary hover:bg-blue-700 text-white w-full py-3 rounded-xl text-base font-medium transition-colors shadow-[0_4px_14px_0_rgba(95,111,255,0.39)] disabled:opacity-60'
         >
-          Login <FiArrowRight />
+          {loading ? 'Please wait...' : buttonText} <FiArrowRight />
         </motion.button>
 
         <div className='w-full text-center mt-2'>
-          {state === 'Admin' ? (
-            <p className='text-sm text-slate-500'>Doctor Login? <span className='text-primary font-medium hover:underline cursor-pointer transition-all' onClick={() => setState('Doctor')}>Click here</span></p>
+          {mode !== 'login' ? (
+            <p className='text-sm text-slate-500'>Remember your password? <span className='text-primary font-medium hover:underline cursor-pointer' onClick={() => setMode('login')}>Back to login</span></p>
+          ) : state === 'Admin' ? (
+            <p className='text-sm text-slate-500'>Doctor Login? <span className='text-primary font-medium hover:underline cursor-pointer transition-all' onClick={() => switchRole('Doctor')}>Click here</span></p>
           ) : (
-            <p className='text-sm text-slate-500'>Admin Login? <span className='text-primary font-medium hover:underline cursor-pointer transition-all' onClick={() => setState('Admin')}>Click here</span></p>
+            <p className='text-sm text-slate-500'>Admin Login? <span className='text-primary font-medium hover:underline cursor-pointer transition-all' onClick={() => switchRole('Admin')}>Click here</span></p>
           )}
         </div>
       </motion.form>

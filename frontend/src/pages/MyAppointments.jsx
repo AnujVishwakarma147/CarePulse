@@ -84,8 +84,9 @@ const MyAppointment = () => {
         try {
           const {data} = await axios.post(backendUrl+'/api/user/verify-razorpay',response,{headers:{token}})
           if(data.success){
-            getUserAppointments()
-            navigate('/my-appointment')
+            toast.success('Payment successful. Confirmation email sent.')
+            await getUserAppointments()
+            navigate('/my-appointments')
           } else {
             toast.error(data.message)
           }
@@ -133,7 +134,7 @@ const MyAppointment = () => {
         {appointments.map((item,index)=>(
           <div className='grid grid-cols-[1fr_2fr] gap-4 sm:flex sm:gap-6 py-2 border-b' key={index}>
             <div>
-              <img className='w-32 bg-indigo-50' src={item.docData.image} alt="" />
+              <img className='w-32 h-32 rounded-xl bg-bg-tint object-cover object-[center_10%]' src={item.docData.image} alt={item.docData.name} />
             </div>
             <div className='flex-1 text-sm text-zinc-600'>
               <p className='text-neutral-800 font-semibold'>{item.docData.name}</p>
