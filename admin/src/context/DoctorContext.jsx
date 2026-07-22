@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 
@@ -6,7 +6,7 @@ export const DoctorContext = createContext()
 
 const DoctorContextProvider = (props) => {
 
-    const backendUrl = import.meta.env.VITE_BACKEND_URL
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`
 
     const [dToken, setDToken] = useState(localStorage.getItem('dToken')?localStorage.getItem('dToken'):'')
     const [appointments,setAppointments] = useState([])
@@ -113,6 +113,21 @@ const DoctorContextProvider = (props) => {
         }
 
     }
+
+    useEffect(() => {
+        if (!dToken) return undefined
+
+        const events = new EventSource(`${backendUrl}/api/events`)
+        events.onmessage = ({ data }) => {
+            const event = JSON.parse(data)
+            if (event.type !== 'data-changed') return
+            getAppointments()
+            getDashData()
+            getProfileData()
+        }
+
+        return () => events.close()
+    }, [dToken, backendUrl])
 
     const value = {
         dToken,setDToken,

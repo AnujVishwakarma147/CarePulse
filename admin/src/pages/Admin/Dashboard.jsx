@@ -6,6 +6,7 @@ import { PiUsersThreeBold } from 'react-icons/pi'
 import { FiXCircle, FiCheckCircle, FiClipboard } from 'react-icons/fi'
 import { AdminContext } from '../../context/AdminContext'
 import { AppContext } from '../../context/AppContext'
+import Avatar from '../../components/Avatar'
 
 const StatCard = ({ icon, value, label, delay }) => (
   <motion.div
@@ -101,7 +102,7 @@ const Dashboard = () => {
               className="flex items-center px-4 py-3.5 gap-3 rounded-xl hover:bg-bg-tint/60 transition-colors duration-200"
               key={index}
             >
-              <img className="rounded-full w-10 h-10 object-cover ring-2 ring-white shadow-sm" src={item.docData.image} alt="" />
+              <Avatar className="w-10 h-10 text-xs" src={item.docData?.image} name={item.docData?.name} />
               <div className="flex-1 text-sm min-w-0">
                 <p className="text-ink font-medium truncate">{item.docData.name}</p>
                 <p className="text-muted">{slotDateFormat(item.slotDate)}</p>

@@ -38,26 +38,26 @@ const RelatedDoctors = ({ docId, speciality }) => {
         initial='hidden'
         whileInView='show'
         viewport={{ once: true, amount: 0.2 }}
-        className="w-full grid grid-cols-auto gap-5 pt-8 gap-y-8 px-3 sm:px-0"
+        className="grid w-full grid-cols-1 items-start gap-5 px-3 pt-8 sm:grid-cols-2 sm:px-0 lg:grid-cols-4 xl:grid-cols-5"
       >
         {relDoc.slice(0, 5).map((it, index) => (
           <motion.div
             variants={item}
             onClick={() => { navigate(`/appointment/${it._id}`); scrollTo(0, 0) }}
-            className="bg-white border border-ink/5 rounded-2xl overflow-hidden cursor-pointer card-shadow hover:-translate-y-2 transition-all duration-500 group"
+            className="group overflow-hidden rounded-2xl border border-ink/5 bg-white cursor-pointer card-shadow transition-all duration-500 hover:-translate-y-2"
             key={index}
           >
-            <div className="relative bg-bg-tint overflow-hidden">
-              <img className="w-full group-hover:scale-105 transition-transform duration-500" src={it.image} alt="" />
-              <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${it.available ? 'bg-white' : 'bg-white/60'}`}></span>
-                {it.available ? 'Available' : 'Booked'}
+            <div className="relative h-48 overflow-hidden bg-bg-tint">
+              <img className="h-full w-full object-cover object-[center_10%] transition-transform duration-500 group-hover:scale-105" src={it.image} alt={it.name} />
+              <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available !== false ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${it.available !== false ? 'bg-white' : 'bg-white/60'}`}></span>
+                {it.available !== false ? 'Available' : 'Booked'}
               </div>
             </div>
-            <div className="p-4">
+            <div className="p-3.5">
               <div className='flex items-center gap-1.5 text-primary'>
                 <HiBadgeCheck />
-                <p className="text-ink text-lg font-medium font-display">{it.name}</p>
+                <p className="truncate font-display text-base font-medium text-ink">{it.name}</p>
               </div>
               <p className="text-muted text-sm">{it.speciality}</p>
             </div>

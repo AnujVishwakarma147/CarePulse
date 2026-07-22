@@ -33,18 +33,12 @@ const Appointment = () => {
     for (let i = 0; i < 7; i++) {
       let currentDate = new Date(today)
       currentDate.setDate(today.getDate() + i)
+      currentDate.setHours(10, 0, 0, 0)
 
       let endTime = new Date()
       endTime.setDate(today.getDate() + i)
       endTime.setHours(21, 0, 0, 0)
 
-      if (today.getDate() === currentDate.getDate()) {
-        currentDate.setHours(currentDate.getHours() > 10 ? currentDate.getHours() + 1 : 10)
-        currentDate.setMinutes(currentDate.getMinutes() > 30 ? 30 : 0)
-      } else {
-        currentDate.setHours(10)
-        currentDate.setMinutes(0)
-      }
       let timeSlots = []
       while (currentDate < endTime) {
         let formattedTime = currentDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -58,10 +52,11 @@ const Appointment = () => {
 
         const bookedSlots = docInfo?.slots_booked || {}
         const isSlotAvailable = bookedSlots[slotDate] && bookedSlots[slotDate].includes(slotTime) ? false : true
-        if (isSlotAvailable) {
+        if (isSlotAvailable && currentDate > today) {
           timeSlots.push({
             dateTime: new Date(currentDate),
-            time: formattedTime
+            time: formattedTime,
+            specialApprovalRequired: currentDate.getTime() - today.getTime() < 15 * 60 * 1000
           })
         }
 
@@ -117,6 +112,8 @@ const Appointment = () => {
       getAvailableSlots()
     }
   }, [docInfo])
+
+  const selectedSlot = docSlots[slotIndex]?.find(item => item.time === slotTime)
 
   return docInfo && (
     <div className='py-8'>
@@ -186,6 +183,7 @@ const Appointment = () => {
               key={index}
             >
               {item.time.toLowerCase()}
+              {item.specialApprovalRequired && <span className='ml-1 text-[10px] font-semibold text-amber-600'>approval</span>}
             </p>
           ))}
         </div>
@@ -195,7 +193,7 @@ const Appointment = () => {
           disabled={!slotTime || isBooking}
           className='bg-primary text-white text-sm font-semibold px-14 py-3.5 rounded-full my-8 hover:bg-primary-dark hover:shadow-lg hover:shadow-primary/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-300'
         >
-          {isBooking ? 'Booking...' : 'Book an appointment'}
+          {isBooking ? 'Booking...' : selectedSlot?.specialApprovalRequired ? 'Request special approval' : 'Book an appointment'}
         </button>
       </motion.div>
 

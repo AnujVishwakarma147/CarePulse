@@ -8,6 +8,8 @@ import appointmentModel from '../models/appointmentModel.js'
 import razorpay from 'razorpay'
 import { sendOtpMail } from '../emailVerify/sendOtpMail.js'
 import nodemailer from 'nodemailer' 
+import { hydrateAppointments } from '../services/hydrateAppointments.js'
+import { getAppointmentStartTime, requiresSpecialApproval } from '../services/appointmentTiming.js'
 
 const transporter = nodemailer.createTransport({
     service: 'gmail',
@@ -52,7 +54,11 @@ const registerUser = async (req, res) => {
         const newUser = new userModel(userData)
         await newUser.save()
 
-        const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET)
+        const token = jwt.sign(
+            { id: newUser._id },
+            process.env.JWT_SECRET,
+            { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+        )
 
         res.json({ success: true, token, message: "Account created successfully" })
 
@@ -77,7 +83,11 @@ const loginUser = async (req, res) => {
 
         const isMatch = await bcrypt.compare(password, user.password)
         if (isMatch) {
-            const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET)
+            const token = jwt.sign(
+                { id: user._id },
+                process.env.JWT_SECRET,
+                { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+            )
             res.json({ success: true, token })
         } else {
             res.json({ success: false, message: 'Invalid credentials' })
@@ -93,6 +103,9 @@ const getProfile = async (req, res) => {
     try {
         const userId = req.userId
         const userData = await userModel.findById(userId).select('-password')
+        if (!userData) {
+            return res.status(404).json({ success: false, message: 'User not found' })
+        }
         res.json({ success: true, userData })
     } catch (error) {
         console.log(error)
@@ -106,18 +119,30 @@ const updateProfile = async (req,res) => {
         const {userId,name, phone, address, dob , gender} = req.body
         const imageFile = req.file
 
-        if(!name || !phone || !dob || !gender || !address){
-            return res.json({success:false, message:"Data Missing"})
+        const user = await userModel.findById(userId)
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' })
         }
 
-        await userModel.findByIdAndUpdate(userId,{name,phone,address:JSON.parse(address),dob,gender})
-         
+        const updateData = {}
+        if (typeof name === 'string' && name.trim()) updateData.name = name.trim()
+        if (typeof phone === 'string') updateData.phone = phone.trim()
+        if (typeof dob === 'string') updateData.dob = dob
+        if (typeof gender === 'string') updateData.gender = gender
+        if (address) {
+            updateData.address = typeof address === 'string' ? JSON.parse(address) : address
+        }
+
         if(imageFile){
             const imageUpload = await cloudinary.uploader.upload(imageFile.path,{resource_type:'image'})
-            const imageURL = imageUpload.secure_url
-            await userModel.findByIdAndUpdate(userId,{image:imageURL})
+            updateData.image = imageUpload.secure_url
         }
-        res.json({success:true,message:"Profile Updated"})
+
+        const userData = await userModel
+            .findByIdAndUpdate(userId, updateData, { new: true, runValidators: true })
+            .select('-password')
+
+        res.json({success:true,message:"Profile Updated",userData})
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
@@ -130,6 +155,14 @@ const bookAppointment = async (req,res) => {
         const {userId} = req
         const {docId, slotDate, slotTime} = req.body
         const docData = await doctorModel.findById(docId).select('-password')
+
+        const approval = requiresSpecialApproval(slotDate, slotTime)
+        if (!approval) {
+            return res.json({ success: false, message: 'Invalid appointment date or time' })
+        }
+        if (approval.startTime <= Date.now()) {
+            return res.json({ success: false, message: 'This appointment time has already passed' })
+        }
 
         if(!docData.available){
             return res.json({success:false, message:"Doctor is not available"})
@@ -153,7 +186,8 @@ const bookAppointment = async (req,res) => {
         const appointmentData = {
             userId, docId, slotDate, slotTime, userData, docData,
             amount: docData.fees, date: Date.now(),
-            status: 'Pending' // Naya status set kiya
+            status: 'Pending',
+            specialApprovalRequired: approval.required
         }
 
         const newAppointment = new appointmentModel(appointmentData)
@@ -161,15 +195,18 @@ const bookAppointment = async (req,res) => {
         
         await doctorModel.findByIdAndUpdate(docId,{slots_booked:slotsBooked})
         
-        res.json({success:true, message:"Appointment Requested. Doctor will confirm soon."})
+        const bookingMessage = approval.required
+            ? 'Appointment is less than 15 minutes away. Special doctor approval requested.'
+            : 'Appointment Requested. Doctor will confirm soon.'
+        res.json({success:true, message: bookingMessage})
 
         // Email is intentionally sent in the background so the booking response
         // is not delayed by the mail provider.
         const mailOptions = {
             from: process.env.MAIL_USER,
             to: docData.email,
-            subject: `New Appointment Request - ${userData.name}`,
-            text: `Hello Dr. ${docData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.\n\nPlease log in to your dashboard to confirm this appointment.`
+            subject: approval.required ? `Urgent Appointment Approval - ${userData.name}` : `New Appointment Request - ${userData.name}`,
+            text: `Hello Dr. ${docData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.${approval.required ? '\n\nThe appointment starts in less than 15 minutes and requires your special approval.' : ''}\n\nPlease log in to your dashboard to confirm this appointment.`
         }
         transporter.sendMail(mailOptions).catch((emailError) => {
             console.log("Email sending failed (but appointment booked): ", emailError.message)
@@ -186,7 +223,7 @@ const listAppointment = async (req,res) => {
     try {
         const userId = req.userId
         const appointments = await appointmentModel.find({userId}).sort({cancelled: 1, date:-1})
-        res.json({success:true, appointments})
+        res.json({success:true, appointments: await hydrateAppointments(appointments)})
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
@@ -243,6 +280,14 @@ const paymentRazorpay = async (req,res) => {
         // Optional check: Agar confirmed nahi hai to pay nahi kar sakta
         if(appointmentData.status !== 'Confirmed') {
             return res.json({success:false, message:"Please wait for Doctor's confirmation before paying."})
+        }
+
+        const appointmentStart = getAppointmentStartTime(appointmentData.slotDate, appointmentData.slotTime)
+        if (!appointmentStart || appointmentStart <= Date.now()) {
+            return res.json({success:false, message:"Appointment has already started. Payment is closed."})
+        }
+        if (appointmentData.paymentDueAt && appointmentData.paymentDueAt <= Date.now()) {
+            return res.json({success:false, message:"Payment deadline has expired."})
         }
 
         const options = {

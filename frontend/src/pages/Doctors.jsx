@@ -93,7 +93,9 @@ const Doctors = () => {
           animate='show'
           className='w-full grid grid-cols-auto auto-rows-fr gap-5 gap-y-8'
         >
-          {filterDoc.map((it, index) => (
+          {filterDoc.map((it, index) => {
+            const isAvailable = it.available !== false
+            return (
             <motion.div
               variants={item}
               onClick={() => navigate(`/appointment/${it._id}`)}
@@ -102,9 +104,9 @@ const Doctors = () => {
             >
               <div className="relative h-48 bg-bg-tint overflow-hidden shrink-0">
                 <img className="w-full h-full object-cover object-[center_10%] group-hover:scale-105 transition-transform duration-500" src={it.image} alt={it.name} />
-                <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${it.available ? 'bg-white' : 'bg-white/60'}`}></span>
-                  {it.available ? 'Available' : 'Booked'}
+                <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${isAvailable ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${isAvailable ? 'bg-white' : 'bg-white/60'}`}></span>
+                  {isAvailable ? 'Available' : 'Booked'}
                 </div>
               </div>
               <div className="h-16 px-4 py-2 flex flex-col justify-center">
@@ -115,7 +117,8 @@ const Doctors = () => {
                 <p className="text-muted text-sm">{it.speciality}</p>
               </div>
             </motion.div>
-          ))}
+            )
+          })}
         </motion.div>
       </div>
     </div>

@@ -1,5 +1,5 @@
-import React from 'react'
-import { Route, Routes } from 'react-router-dom'
+import React, { useContext } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import Home from './pages/Home'
@@ -14,10 +14,19 @@ import Appointment from './pages/Appointment'
 import Footer from './components/Footer'
 import Navbar from './components/Navbar'
 import ScrollToTop from './components/ScrollToTop'
+import DelayedLoader from './components/DelayedLoader'
+import { AppContext } from './context/AppContext'
+import Chat from './pages/Chat'
+import Meet from './features/meet/pages/Meet'
 
 const App = () => {
+  const { isLoading } = useContext(AppContext)
+  const { pathname } = useLocation()
+  const footerHidden = ['/login', '/my-profile', '/my-appointments', '/appointment', '/chat', '/meet'].some(path => pathname.startsWith(path))
+
   return (
     <div className='mx-4 sm:mx-[10%] min-h-screen'>
+      <DelayedLoader active={isLoading} />
       <ToastContainer position="top-right" autoClose={3000} />
       <ScrollToTop />
       <Navbar/>
@@ -32,9 +41,11 @@ const App = () => {
         <Route path='/my-profile' element={<MyProfile/>}/>
         <Route path='/my-appointments' element={<MyAppointments/>}/>
         <Route path='/appointment/:docId' element={<Appointment/>}/>
+        <Route path='/chat' element={<Chat/>}/>
+        <Route path='/meet' element={<Meet/>}/>
       </Routes>
 
-      <Footer/>
+      {!footerHidden && <Footer/>}
     </div>
   )
 }

@@ -22,6 +22,8 @@ import DoctorsList from './pages/Admin/DoctorsList'
 import DoctorDashboard from './pages/Doctor/DoctorDashboard'
 import DoctorAppointments from './pages/Doctor/DoctorAppointments'
 import DoctorProfile from './pages/Doctor/DoctorProfile'
+import Chat from './pages/Chat'
+import Meet from './features/meet/pages/Meet'
 
 const App = () => {
   const { aToken } = useContext(AdminContext)
@@ -62,6 +64,8 @@ const App = () => {
             <Route path='/all-appointments' element={<AllApointments />} />
             <Route path='/add-doctor' element={<AddDoctor />} />
             <Route path='/doctor-list' element={<DoctorsList />} />
+            <Route path='/chat' element={<Chat />} />
+            <Route path='/meet' element={<Meet />} />
 
             {/* Doctor Routes */}
             <Route path='/doctor-dashboard' element={<DoctorDashboard />} />

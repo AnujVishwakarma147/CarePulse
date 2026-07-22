@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 
@@ -12,7 +12,7 @@ const AdminContextProvider = (props) => {
   const [appointments, setAppointments] = useState([]);
   const [dashData, setDashData] = useState(false);
 
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`;
 
   const getAllDoctors = async () => {
     try {
@@ -97,6 +97,21 @@ const AdminContextProvider = (props) => {
       toast.error(error.message);
     }
   };
+
+  useEffect(() => {
+    if (!aToken) return undefined;
+
+    const events = new EventSource(`${backendUrl}/api/events`);
+    events.onmessage = ({ data }) => {
+      const event = JSON.parse(data);
+      if (event.type !== "data-changed") return;
+      getAllDoctors();
+      getAllAppointments();
+      getDashData();
+    };
+
+    return () => events.close();
+  }, [aToken, backendUrl]);
 
   const value = {
     aToken,

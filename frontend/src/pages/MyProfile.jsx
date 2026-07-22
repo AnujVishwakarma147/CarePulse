@@ -139,7 +139,7 @@ const SidebarAction = ({ icon: Icon, label, onClick }) => (
 );
 
 const MyProfile = () => {
-  const { userData, token, backendUrl, loadUserProfileData } = useContext(AppContext);
+  const { userData, setUserData, token, backendUrl, loadUserProfileData } = useContext(AppContext);
   const navigate = useNavigate();
 
   const [isEdit, setIsEdit] = useState(false);
@@ -269,7 +269,8 @@ const MyProfile = () => {
 
       if (data.success) {
         toast.success(data.message);
-        await loadUserProfileData();
+        if (data.userData) setUserData(data.userData);
+        else await loadUserProfileData();
         setIsEdit(false);
         setImage(false);
       } else {

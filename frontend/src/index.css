@@ -104,6 +104,11 @@ body {
   50% { transform: translateY(-14px); }
 }
 
+@keyframes loading-bar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(410%); }
+}
+
 .animate-float-slow {
   animation: float-slow 6s ease-in-out infinite;
 }

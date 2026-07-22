@@ -3,10 +3,11 @@ import {AppContext} from '../context/AppContext'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { useNavigate } from 'react-router-dom'
+import { FiCalendar, FiCheckCircle, FiClock, FiCreditCard, FiMapPin, FiUser, FiXCircle } from 'react-icons/fi'
 
 const MyAppointment = () => {
 
-  const {backendUrl,token, getDoctorsData} = useContext(AppContext) 
+  const {backendUrl,token, getDoctorsData, dataVersion} = useContext(AppContext)
 
   const [appointments,setAppoitments] = useState([])
   const months = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
@@ -124,39 +125,37 @@ const MyAppointment = () => {
     if(token){
      getUserAppointments()
     }
-  },[token])
+  },[token, dataVersion])
 
 
   return (
-    <div>
-      <p className='pb-3 mt-12 font-medium text-zinc-700 border-b'>My appointment</p>
-      <div>
+    <div className='pb-12 pt-6 sm:pt-10'>
+      <div className='overflow-hidden rounded-3xl bg-primary-dark px-6 py-7 text-white shadow-[0_24px_70px_-35px_rgba(8,52,46,.7)] sm:px-8'>
+        <p className='font-mono text-[10px] uppercase tracking-[.22em] text-white/55'>Patient dashboard</p>
+        <div className='mt-2 flex items-center gap-3'><span className='grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-xl'><FiCalendar/></span><div><h1 className='font-display text-3xl'>My appointments</h1><p className='mt-1 text-sm text-white/65'>Manage your consultations, payments and schedules.</p></div></div>
+      </div>
+      <div className='mt-6 space-y-4'>
         {appointments.map((item,index)=>(
-          <div className='grid grid-cols-[1fr_2fr] gap-4 sm:flex sm:gap-6 py-2 border-b' key={index}>
-            <div>
-              <img className='w-32 h-32 rounded-xl bg-bg-tint object-cover object-[center_10%]' src={item.docData.image} alt={item.docData.name} />
+          <div className='grid gap-5 rounded-3xl border border-ink/8 bg-white p-4 shadow-[0_16px_50px_-35px_rgba(8,52,46,.45)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_60px_-35px_rgba(8,52,46,.55)] sm:grid-cols-[8rem_1fr_auto] sm:p-5' key={item._id || index}>
+            <img className='h-36 w-full rounded-2xl bg-bg-tint object-cover object-[center_10%] sm:h-32 sm:w-32' src={item.docData.image} alt={item.docData.name} />
+            <div className='min-w-0'>
+              <div className='flex flex-wrap items-center gap-2'><h2 className='font-display text-xl text-ink'>{item.docData.name}</h2><span className='rounded-full bg-bg-tint px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary'>{item.docData.speciality}</span></div>
+              <div className='mt-4 grid gap-2 text-sm text-muted sm:grid-cols-2'>
+                <p className='flex items-center gap-2'><FiCalendar className='shrink-0 text-primary'/><span>{slotDateFormat(item.slotDate)}</span></p>
+                <p className='flex items-center gap-2'><FiClock className='shrink-0 text-primary'/><span>{item.slotTime}</span></p>
+                <p className='flex items-start gap-2 sm:col-span-2'><FiMapPin className='mt-0.5 shrink-0 text-primary'/><span>{item.docData.address.line1}{item.docData.address.line2 ? `, ${item.docData.address.line2}` : ''}</span></p>
+              </div>
             </div>
-            <div className='flex-1 text-sm text-zinc-600'>
-              <p className='text-neutral-800 font-semibold'>{item.docData.name}</p>
-              <p>{item.docData.speciality}</p>
-              <p className='text-zinc-700 font-medium mt-1'>Address:</p>
-              <p className='text-xs'>{item.docData.address.line1}</p>
-              <p className='text-xs'>{item.docData.address.line2}</p>
-              <p  className='text-sm mt-1'><span className='text-sm text-neutral-700 font-medium'>Date & Time:</span> {slotDateFormat(item.slotDate)} | {item.slotTime} </p>
-            </div>
-            <div></div>
-            {/* Yahan par justify-end ko justify-center kiya gaya hai jisse button center mein aaye */}
-            <div className='flex flex-col gap-2 justify-center'>
-              {item.cancelled && <button className='sm:min-w-48 py-2 border border-red-500 rounded text-red-500'>Appointment Cancelled</button>}
-              {!item.cancelled && item.isCompleted && <button className='sm:min-w-48 py-2 border border-green-500 rounded text-green-500'>Completed</button>}
-              {!item.cancelled && !item.isCompleted && item.payment && <button className='sm:min-w-4 py-2 border rounded text-stone-500 bg-indigo-50'>Paid</button>}
-              {!item.cancelled && !item.isCompleted && !item.payment && <button onClick={()=>appointmentRazorpay(item._id)} className='text-sm text-stone-500 text-center sm:min-w-48 py-2 border rounded hover:bg-primary hover:text-white transition-all duration-300'>Pay Online</button>
-              }
-              {!item.cancelled && !item.isCompleted && <button onClick={()=>cancelAppointment(item._id)} className='text-sm text-stone-500 text-center sm:min-w-48 py-2 border rounded hover:bg-red-600 hover:text-white transition-all duration-300'>Cancel appointment</button>
-              }
+            <div className='flex min-w-48 flex-col justify-center gap-2'>
+              {item.cancelled && <span className='flex items-center justify-center gap-2 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-600'><FiXCircle/> Cancelled</span>}
+              {!item.cancelled && item.isCompleted && <span className='flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700'><FiCheckCircle/> Completed</span>}
+              {!item.cancelled && !item.isCompleted && item.payment && <span className='flex items-center justify-center gap-2 rounded-xl bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700'><FiCheckCircle/> Payment received</span>}
+              {!item.cancelled && !item.isCompleted && !item.payment && <button onClick={()=>appointmentRazorpay(item._id)} className='flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/15 transition hover:bg-primary-dark'><FiCreditCard/> Pay online</button>}
+              {!item.cancelled && !item.isCompleted && <button onClick={()=>cancelAppointment(item._id)} className='rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50'>Cancel appointment</button>}
             </div>
           </div>
         ))}
+        {!appointments.length && <div className='grid min-h-72 place-items-center rounded-3xl border border-dashed border-ink/15 bg-white/60 text-center'><div><span className='mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-bg-tint text-2xl text-primary'><FiUser/></span><h2 className='mt-4 font-display text-2xl text-ink'>No appointments yet</h2><p className='mt-1 text-sm text-muted'>Your booked consultations will appear here.</p></div></div>}
       </div>
     </div>
   )

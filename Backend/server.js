@@ -14,6 +14,28 @@ import appointmentModel from './models/appointmentModel.js'
 import doctorModel from './models/doctorModel.js'
 import multer from 'multer'
 import passwordResetRouter from './routes/passwordResetRoute.js'
+import { completeExpiredAppointments } from './services/appointmentCompletion.js'
+import { broadcastDataChange, realtimeEvents } from './services/realtime.js'
+import { getAppointmentStartTime } from './services/appointmentTiming.js'
+import http from 'http'
+import { Server as SocketServer } from 'socket.io'
+import { configureChat } from './chat/socket.js'
+import { spawn } from 'child_process'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const backendDirectory = path.dirname(fileURLToPath(import.meta.url))
+const adminDirectory = path.resolve(backendDirectory, '../admin')
+let adminDevProcess = null
+
+const isAdminServerReady = async () => {
+    try {
+        const response = await fetch('http://localhost:5175', { signal: AbortSignal.timeout(1200) })
+        return response.ok
+    } catch {
+        return false
+    }
+}
 
 const requiredEnvVars = [
     'MONGODB_URI', 'JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD',
@@ -30,6 +52,11 @@ if (missingEnvVars.length > 0) {
 // app config
 const app = express()
 const port = process.env.PORT || 4000
+const httpServer = http.createServer(app)
+const io = new SocketServer(httpServer, {
+    cors: { origin: true, credentials: true }
+})
+configureChat(io)
 
 connectCloudinary()
 connectDB()
@@ -38,6 +65,67 @@ connectDB()
 app.use(express.json())
 app.use(cors())
 app.use(passport.initialize())
+app.use('/sounds', express.static(path.join(backendDirectory, 'sound')))
+
+app.get('/api/events', realtimeEvents)
+
+// Local-development convenience: browsers cannot start OS processes directly.
+// This endpoint starts Vite only while the backend is not running in production.
+app.post('/api/dev/start-admin', async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({ success: false, message: 'Development launcher is disabled in production' })
+    }
+
+    if (await isAdminServerReady()) {
+        return res.json({ success: true, ready: true })
+    }
+
+    if (!adminDevProcess || adminDevProcess.exitCode !== null) {
+        const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+        adminDevProcess = spawn(npmCommand, ['run', 'dev'], {
+            cwd: adminDirectory,
+            stdio: 'inherit',
+            windowsHide: true
+        })
+        adminDevProcess.on('error', error => {
+            console.error('Unable to start admin server:', error.message)
+            adminDevProcess = null
+        })
+        adminDevProcess.on('exit', () => {
+            adminDevProcess = null
+        })
+    }
+
+    res.status(202).json({ success: true, ready: false })
+})
+
+app.get('/api/dev/admin-status', async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({ success: false, ready: false })
+    }
+    res.json({ success: true, ready: await isAdminServerReady() })
+})
+const realtimeMutationPaths = new Set([
+    '/api/admin/add-doctor',
+    '/api/admin/change-availability',
+    '/api/admin/cancel-appointment',
+    '/api/doctor/complete-appointment',
+    '/api/doctor/cancel-appointment',
+    '/api/doctor/confirm-appointment',
+    '/api/doctor/update-profile',
+    '/api/user/update-profile',
+    '/api/user/book-appointment',
+    '/api/user/cancel-appointment',
+    '/api/user/verify-razorpay'
+])
+app.use((req, res, next) => {
+    if (!realtimeMutationPaths.has(req.path)) return next()
+
+    res.on('finish', () => {
+        if (res.statusCode < 400) broadcastDataChange({ path: req.path })
+    })
+    next()
+})
 
 // api routes
 app.use('/api/admin', adminRouter)
@@ -60,7 +148,10 @@ cron.schedule('* * * * *', async () => {
             status: 'Confirmed',
             payment: false,
             cancelled: false,
-            confirmedAt: { $lt: currentTime - oneHourMs }
+            $or: [
+                { paymentDueAt: { $ne: null, $lt: currentTime } },
+                { paymentDueAt: null, confirmedAt: { $lt: currentTime - oneHourMs } }
+            ]
         });
 
         if (expiredAppointments.length > 0) {
@@ -79,11 +170,43 @@ cron.schedule('* * * * *', async () => {
                 console.log(`Auto-cancelled expired appointment: ${appt._id}`);
                 
             }
+            broadcastDataChange({ path: '/cron/appointment-cancelled' })
         }
+
+        const pendingAppointments = await appointmentModel.find({
+            status: 'Pending',
+            cancelled: false
+        })
+        let pendingCancelled = false
+        for (const appt of pendingAppointments) {
+            const startTime = getAppointmentStartTime(appt.slotDate, appt.slotTime)
+            if (!startTime || startTime > currentTime) continue
+
+            appt.status = 'Cancelled'
+            appt.cancelled = true
+            await appt.save()
+
+            const docData = await doctorModel.findById(appt.docId)
+            const slotsBooked = docData?.slots_booked || {}
+            if (slotsBooked[appt.slotDate]) {
+                slotsBooked[appt.slotDate] = slotsBooked[appt.slotDate].filter(slot => slot !== appt.slotTime)
+                await doctorModel.findByIdAndUpdate(appt.docId, { slots_booked: slotsBooked })
+            }
+            pendingCancelled = true
+        }
+        if (pendingCancelled) broadcastDataChange({ path: '/cron/pending-expired' })
     } catch (error) {
         console.error('Error running cron job:', error.message);
     }
 });
+
+cron.schedule('* * * * *', async () => {
+    try {
+        await completeExpiredAppointments()
+    } catch (error) {
+        console.error('Error completing expired appointments:', error.message)
+    }
+})
 
 
 app.use((req, res) => {
@@ -108,6 +231,6 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
 })
 
-app.listen(port, () =>
+httpServer.listen(port, () =>
     console.log(`Server running on port http://localhost:${port}`)
 )

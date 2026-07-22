@@ -4,10 +4,11 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { HiMenu, HiX, HiChevronDown } from 'react-icons/hi';
-import { FiUser, FiCalendar, FiLogOut, FiLogIn, FiUserPlus, FiShield } from 'react-icons/fi';
+import { FiUser, FiCalendar, FiLogOut, FiLogIn, FiUserPlus, FiShield, FiMessageCircle, FiVideo } from 'react-icons/fi';
 import Avatar from './Avatar';
+import { CallContext } from '../features/meet/context/CallContext';
 
-const adminPanelUrl = import.meta.env.VITE_ADMIN_PANEL_URL || 'http://localhost:5174';
+const adminPanelUrl = import.meta.env.VITE_ADMIN_PANEL_URL || 'http://localhost:5175';
 
 const navLinks = [
   { to: '/', label: 'Home' },
@@ -21,6 +22,7 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const { token, setToken, userData } = useContext(AppContext)
+  const { totalUnread } = useContext(CallContext)
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -48,8 +50,41 @@ const Navbar = () => {
     navigate('/login?mode=login')
   }
 
-  const openAdminPanel = () => {
-    window.location.href = adminPanelUrl
+  const openAdminPanel = async () => {
+    const adminTab = window.open('', '_blank')
+    if (!adminTab) {
+      window.location.assign(adminPanelUrl)
+      return
+    }
+
+    adminTab.document.title = 'Starting Admin Panel'
+    adminTab.document.body.innerHTML = '<div style="font-family:system-ui;padding:40px">Admin Panel start ho raha hai...</div>'
+
+    try {
+      const startResponse = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000'}/api/dev/start-admin`, {
+        method: 'POST'
+      })
+
+      if (startResponse.status === 403) {
+        adminTab.location.replace(adminPanelUrl)
+        return
+      }
+      if (!startResponse.ok) throw new Error('Admin server start request failed')
+
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const statusResponse = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000'}/api/dev/admin-status`)
+        const status = await statusResponse.json()
+        if (status.ready) {
+          adminTab.location.replace(adminPanelUrl)
+          return
+        }
+        await new Promise(resolve => window.setTimeout(resolve, 500))
+      }
+
+      throw new Error('Admin server start hone mein zyada samay lag raha hai')
+    } catch (error) {
+      adminTab.document.body.innerHTML = `<div style="font-family:system-ui;padding:40px"><h2>Admin Panel start nahi hua</h2><p>${error.message}</p><p>Backend server port 4000 par running hona chahiye.</p></div>`
+    }
   }
 
   return (
@@ -102,7 +137,7 @@ const Navbar = () => {
                         transition={{ duration: 0.15 }}
                         className='absolute top-12 right-0 text-sm font-medium text-ink z-20 min-w-64 bg-white rounded-2xl card-shadow overflow-hidden'
                       >
-                        <div className='flex items-center gap-3 px-5 py-4 bg-bg-tint'>
+                        <div className='flex items-center gap-3 bg-[linear-gradient(135deg,#e8f5f2_0%,#f3f0ff_100%)] px-5 py-4'>
                           <Avatar name={userData.name} email={userData.email} image={userData.image} size='w-11 h-11' textSize='text-base' />
                           <div className='min-w-0'>
                             <p className='text-ink truncate'>{userData.name}</p>
@@ -110,11 +145,13 @@ const Navbar = () => {
                           </div>
                         </div>
                         <div className='py-1.5'>
-                          <p onClick={() => navigate('/my-profile')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><FiUser className='text-muted' /> My Profile</p>
-                          <p onClick={() => navigate('/my-appointments')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><FiCalendar className='text-muted' /> My Appointments</p>
+                          <p onClick={() => navigate('/my-profile')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-violet-50 cursor-pointer'><span className='grid h-8 w-8 place-items-center rounded-xl bg-violet-500 text-white shadow-sm'><FiUser /></span> My Profile</p>
+                          <p onClick={() => navigate('/my-appointments')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-amber-50 cursor-pointer'><span className='grid h-8 w-8 place-items-center rounded-xl bg-amber-500 text-white shadow-sm'><FiCalendar /></span> My Appointments</p>
+                          <p onClick={() => navigate('/chat')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><span className='relative grid h-8 w-8 place-items-center rounded-xl bg-[#25D366] text-white shadow-sm'><FiMessageCircle />{!!totalUnread && <span className='absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white'>{totalUnread > 99 ? '99+' : totalUnread}</span>}</span> Messages</p>
+                          <p onClick={() => navigate('/meet')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><span className='relative grid h-8 w-8 place-items-center overflow-hidden rounded-xl bg-[#1a73e8] text-white shadow-sm'><FiVideo className='relative z-10'/><span className='absolute bottom-0 left-0 h-2 w-1/2 bg-[#34a853]'/><span className='absolute bottom-0 right-0 h-2 w-1/2 bg-[#fbbc04]'/><span className='absolute right-0 top-0 h-2 w-2 bg-[#ea4335]'/></span> Meet</p>
                         </div>
                         <div className='border-t border-ink/10 py-1.5'>
-                          <p onClick={logout} className='flex items-center gap-3 px-5 py-2.5 hover:bg-red-50 text-red-500 cursor-pointer'><FiLogOut /> Sign out</p>
+                          <p onClick={logout} className='flex items-center gap-3 px-5 py-2.5 hover:bg-red-50 text-red-500 cursor-pointer'><span className='grid h-8 w-8 place-items-center rounded-xl bg-red-500 text-white shadow-sm'><FiLogOut /></span> Sign out</p>
                         </div>
                       </motion.div>
                     )}
@@ -177,6 +214,12 @@ const Navbar = () => {
               >
                 <FiShield /> Admin Panel
               </button>
+              {token && (
+                <NavLink onClick={() => setShowMenu(false)} to='/chat' className='mt-2 flex items-center justify-center gap-2 rounded-xl bg-bg-tint px-4 py-3 text-primary font-semibold'>
+                  <FiMessageCircle /> Messages
+                </NavLink>
+              )}
+              {token && <NavLink onClick={() => setShowMenu(false)} to='/meet' className='flex items-center justify-center gap-2 rounded-xl bg-bg-tint px-4 py-3 text-primary font-semibold'><FiVideo /> Meet</NavLink>}
               {!token && (
                 <div className='mt-4 grid grid-cols-2 gap-3'>
                   <button

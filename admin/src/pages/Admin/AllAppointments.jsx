@@ -3,6 +3,7 @@ import { motion } from "framer-motion"
 import { FiXCircle, FiCheckCircle } from "react-icons/fi"
 import { AdminContext } from "../../context/AdminContext"
 import { AppContext } from "../../context/AppContext"
+import Avatar from "../../components/Avatar"
 
 const StatusPill = ({ item, onCancel }) => {
   if (item.cancelled) {
@@ -75,14 +76,14 @@ const AllApointments = () => {
           >
             <p className="max-sm:hidden text-muted">{index + 1}</p>
             <div className="flex items-center gap-2.5">
-              <img className="w-8 h-8 rounded-full object-cover ring-2 ring-white shadow-sm" src={item.userData.image} alt="" />
+              <Avatar className="w-8 h-8 text-xs" src={item.userData?.image} name={item.userData?.name} />
               <p className="text-ink font-medium">{item.userData.name}</p>
             </div>
             <p className="max-sm:hidden">{calculateAge(item.userData.dob)}</p>
             <p>{slotDateFormat(item.slotDate)}, {item.slotTime}</p>
 
             <div className="flex items-center gap-2.5">
-              <img className="w-8 h-8 rounded-full object-cover bg-bg-tint" src={item.docData.image} alt="" />
+              <Avatar className="w-8 h-8 text-xs" src={item.docData?.image} name={item.docData?.name} />
               <p className="text-ink font-medium">{item.docData.name}</p>
             </div>
             <p className="font-medium text-ink">{currency}{item.amount}</p>

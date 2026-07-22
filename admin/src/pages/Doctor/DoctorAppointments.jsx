@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { FiCalendar, FiCheck, FiX } from 'react-icons/fi'
 import { DoctorContext } from '../../context/DoctorContext'
 import { AppContext } from '../../context/AppContext'
+import Avatar from '../../components/Avatar'
 
 const DoctorAppointments = () => {
   const { dToken, appointments, getAppointments, confirmAppointment, completeAppointment, cancelAppointment } = useContext(DoctorContext)
@@ -18,6 +19,7 @@ const DoctorAppointments = () => {
     if (item.cancelled) return <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>Cancelled</span>
     if (item.isCompleted) return <span className='rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-600'>Completed</span>
     if (item.status === 'Confirmed') return <span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600'>{item.payment ? 'Paid' : 'Confirmed'}</span>
+    if (item.specialApprovalRequired) return <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>Special approval</span>
     return <span className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600'>Pending</span>
   }
 
@@ -40,7 +42,7 @@ const DoctorAppointments = () => {
               <motion.div whileHover={{ y: -3 }} key={item._id} className='overflow-hidden rounded-2xl border border-ink/5 bg-white card-shadow transition-shadow hover:shadow-lg'>
                 <div className='flex items-start justify-between gap-4 border-b border-ink/5 p-5'>
                   <div className='flex min-w-0 items-center gap-5'>
-                    <img src={item.userData?.image} alt={item.userData?.name} className='h-14 w-14 shrink-0 rounded-full bg-bg-tint object-cover ring-2 ring-primary/10' />
+                    <Avatar src={item.userData?.image} name={item.userData?.name} className='h-14 w-14 text-sm ring-primary/10' />
                     <div className='min-w-0 pl-1'>
                       <p className='truncate text-base font-semibold text-ink'>{item.userData?.name}</p>
                       {hasRealPhone(item.userData?.phone) && <p className='mt-0.5 text-xs text-muted'>{item.userData.phone}</p>}
@@ -67,7 +69,7 @@ const DoctorAppointments = () => {
                   <div className='flex items-center justify-end gap-2 border-t border-ink/5 bg-bg-tint/30 px-5 py-3.5'>
                     <button onClick={() => cancelAppointment(item._id)} className='inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-50'><FiX /> Cancel</button>
                     {item.status !== 'Confirmed' ? (
-                      <button onClick={() => confirmAppointment(item._id)} className='rounded-full bg-primary px-5 py-2 text-xs font-semibold text-white hover:bg-primary-dark'>Confirm appointment</button>
+                      <button onClick={() => confirmAppointment(item._id)} className='rounded-full bg-primary px-5 py-2 text-xs font-semibold text-white hover:bg-primary-dark'>{item.specialApprovalRequired ? 'Approve urgent request' : 'Confirm appointment'}</button>
                     ) : (
                       <button onClick={() => completeAppointment(item._id)} className='inline-flex items-center gap-1.5 rounded-full bg-green-500 px-5 py-2 text-xs font-semibold text-white hover:bg-green-600'><FiCheck /> Mark complete</button>
                     )}

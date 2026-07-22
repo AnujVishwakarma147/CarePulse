@@ -1,16 +1,21 @@
-import React, { useContext } from 'react'
+import React, { useContext, useEffect } from 'react'
 import { AdminContext } from '../context/AdminContext'
 import { DoctorContext } from '../context/DoctorContext'
 import { useNavigate } from 'react-router-dom'
 import { FiLogOut, FiShield, FiUser } from 'react-icons/fi'
 import { FaStethoscope } from 'react-icons/fa'
 import { motion } from 'framer-motion'
+import Avatar from './Avatar'
 
 export const Navbar = () => {
 
   const { aToken, setAToken } = useContext(AdminContext)
-  const { dToken, setDToken } = useContext(DoctorContext)
+  const { dToken, setDToken, profileData, getProfileData } = useContext(DoctorContext)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (dToken && !profileData) getProfileData()
+  }, [dToken, profileData])
 
   const logout = () => {
     navigate('/')
@@ -42,6 +47,12 @@ export const Navbar = () => {
           {aToken ? <FiShield className='text-primary text-sm' /> : <FiUser className='text-primary text-sm' />}
           {aToken ? 'Admin Panel' : 'Doctor Panel'}
         </span>
+      </div>
+
+      <div className='ml-auto mr-2 flex items-center gap-3 rounded-2xl border border-ink/8 bg-white p-1.5 shadow-[0_10px_28px_-20px_rgba(8,52,46,.45)] sm:mr-3 sm:px-3 sm:py-2'>
+        <Avatar src={aToken ? '' : profileData?.image} name={aToken ? 'Prescripto Admin' : profileData?.name || 'Doctor'} className='h-10 w-10 text-xs'/>
+        <div className='hidden max-w-44 leading-tight sm:block'><p className='truncate text-sm font-semibold text-ink'>{aToken ? 'Prescripto Admin' : profileData?.name || 'Doctor'}</p><p className='mt-1 truncate text-[11px] text-muted'>{aToken ? 'Administrator' : profileData?.speciality || 'Medical professional'}</p></div>
+        <span className='hidden h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50 sm:block'/>
       </div>
 
       <motion.button

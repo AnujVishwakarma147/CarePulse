@@ -9,6 +9,14 @@ const BOOKING_END_HOUR = 21
 
 const formatSlotTime = (date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
+const formatCountdown = (milliseconds) => {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000))
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+
+  return `${minutes}min ${seconds}sec`
+}
+
 const getNextBookingSlot = (date = new Date()) => {
   const now = new Date(date)
   const todayOpening = new Date(now)
@@ -22,7 +30,8 @@ const getNextBookingSlot = (date = new Date()) => {
       isOpen: false,
       label: 'Closed now',
       title: `Today, ${formatSlotTime(todayOpening)}`,
-      caption: 'Next opening'
+      caption: 'Next opening',
+      slotTime: todayOpening
     }
   }
 
@@ -35,7 +44,8 @@ const getNextBookingSlot = (date = new Date()) => {
       isOpen: false,
       label: 'Closed now',
       title: `Tomorrow, ${formatSlotTime(tomorrowOpening)}`,
-      caption: 'Next opening'
+      caption: 'Next opening',
+      slotTime: tomorrowOpening
     }
   }
 
@@ -43,9 +53,7 @@ const getNextBookingSlot = (date = new Date()) => {
   const minutes = now.getMinutes()
   nextSlot.setSeconds(0, 0)
 
-  if (minutes === 0 || minutes === 30) {
-    nextSlot.setMinutes(minutes)
-  } else if (minutes < 30) {
+  if (minutes < 30) {
     nextSlot.setMinutes(30)
   } else {
     nextSlot.setHours(now.getHours() + 1, 0, 0, 0)
@@ -60,7 +68,8 @@ const getNextBookingSlot = (date = new Date()) => {
       isOpen: false,
       label: 'Closed now',
       title: `Tomorrow, ${formatSlotTime(tomorrowOpening)}`,
-      caption: 'Next opening'
+      caption: 'Next opening',
+      slotTime: tomorrowOpening
     }
   }
 
@@ -68,7 +77,8 @@ const getNextBookingSlot = (date = new Date()) => {
     isOpen: true,
     label: 'Open now',
     title: `Today, ${formatSlotTime(nextSlot)}`,
-    caption: 'Next slot'
+    caption: 'Next slot',
+    slotTime: nextSlot
   }
 }
 
@@ -78,10 +88,16 @@ const Header = () => {
   useEffect(() => {
     const updateNextBookingSlot = () => setNextBookingSlot(getNextBookingSlot())
     updateNextBookingSlot()
-    const timer = setInterval(updateNextBookingSlot, 60000)
+    const timer = setInterval(updateNextBookingSlot, 1000)
 
     return () => clearInterval(timer)
   }, [])
+
+  const millisecondsUntilSlot = nextBookingSlot.slotTime.getTime() - Date.now()
+  const showCountdown = millisecondsUntilSlot > 0 && millisecondsUntilSlot <= 10 * 60 * 1000
+  const availabilityLabel = showCountdown
+    ? `Opens in ${formatCountdown(millisecondsUntilSlot)}`
+    : nextBookingSlot.label
 
   const stats = [
     { value: '25k+', label: 'patients' },
@@ -176,7 +192,7 @@ const Header = () => {
           </div>
           <div className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold ${nextBookingSlot.isOpen ? 'bg-primary/10 text-primary-dark' : 'bg-red-50 text-red-600'}`}>
             <span className={`h-2 w-2 rounded-full ${nextBookingSlot.isOpen ? 'bg-primary' : 'bg-red-500'}`} />
-            {nextBookingSlot.label}
+            {availabilityLabel}
           </div>
         </div>
       </motion.div>

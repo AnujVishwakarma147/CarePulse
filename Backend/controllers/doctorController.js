@@ -5,6 +5,9 @@ import appointmentModel from "../models/appointmentModel.js"
 import nodemailer from 'nodemailer' // Mail bhejne ke liye add kiya
 import { v2 as cloudinary } from 'cloudinary'
 import sharp from 'sharp'
+import { notifyAppointmentCompletion } from '../services/appointmentCompletion.js'
+import { hydrateAppointments } from '../services/hydrateAppointments.js'
+import { getPaymentDeadline } from '../services/appointmentTiming.js'
 
 const uploadCompressedDoctorImage = async (imagePath) => {
     const imageBuffer = await sharp(imagePath)
@@ -109,7 +112,7 @@ const appointmentsDoctor = async (req, res) => {
     try {
         const docId = req.docId
         const appointments = await appointmentModel.find({ docId })
-        res.json({ success: true, appointments })
+        res.json({ success: true, appointments: await hydrateAppointments(appointments) })
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
@@ -124,12 +127,18 @@ const appointmentConfirm = async (req, res) => {
 
         const appointmentData = await appointmentModel.findById(appointmentId)
 
-        if (appointmentData && appointmentData.docId === docId) {
+        if (appointmentData && appointmentData.docId === docId && !appointmentData.cancelled) {
             const confirmedAt = Date.now()
+            const paymentTiming = getPaymentDeadline(appointmentData.slotDate, appointmentData.slotTime, confirmedAt)
+            if (!paymentTiming) {
+                return res.json({ success: false, message: 'Appointment is too close or has already started' })
+            }
 
             await appointmentModel.findByIdAndUpdate(appointmentId, { 
                 status: 'Confirmed', 
-                confirmedAt
+                confirmedAt,
+                paymentDueAt: paymentTiming.paymentDueAt,
+                paymentWindowMinutes: paymentTiming.paymentWindowMinutes
             })
 
             res.json({ success: true, message: 'Appointment confirmed successfully' })
@@ -140,7 +149,7 @@ const appointmentConfirm = async (req, res) => {
                 from: process.env.MAIL_USER,
                 to: appointmentData.userData.email,
                 subject: `Appointment Confirmed - Payment Required`,
-                text: `Hello ${appointmentData.userData.name},\n\nGood news! ${appointmentData.docData.name} has confirmed your appointment on ${appointmentData.slotDate} at ${appointmentData.slotTime}.\n\nPlease log in to your Prescripto account and complete the payment within 1 hour. If payment is not completed within 1 hour, your appointment will be automatically cancelled.\n\nThank you,\nPrescripto`
+                text: `Hello ${appointmentData.userData.name},\n\nGood news! ${appointmentData.docData.name} has confirmed your appointment on ${appointmentData.slotDate} at ${appointmentData.slotTime}.\n\nPlease complete the payment within ${paymentTiming.paymentWindowMinutes} minute${paymentTiming.paymentWindowMinutes === 1 ? '' : 's'}. Payment closes before the appointment starts; unpaid appointments are automatically cancelled.\n\nThank you,\nPrescripto`
             }
             transporter.sendMail(mailOptions).catch((emailError) => {
                 console.log("Email sending failed to user: ", emailError.message)
@@ -162,8 +171,15 @@ const appointmentComplete = async (req, res) => {
         const appointmentData = await appointmentModel.findById(appointmentId)
 
         if(appointmentData && appointmentData.docId === docId){
-            await appointmentModel.findByIdAndUpdate(appointmentId, {isCompleted: true, status: 'Completed'})
+            appointmentData.isCompleted = true
+            appointmentData.status = 'Completed'
+            appointmentData.completedAt = Date.now()
+            await appointmentData.save()
             res.json({ success: true, message: 'Appointment completed' })
+
+            notifyAppointmentCompletion(appointmentData).catch(error => {
+                console.error('Completion notification failed:', error.message)
+            })
         } else {
             res.json({ success: false, message: 'Mark Failed' })
         }
@@ -182,6 +198,14 @@ const appointmentCancel = async (req, res) => {
 
         if(appointmentData && appointmentData.docId === docId){
             await appointmentModel.findByIdAndUpdate(appointmentId, {cancelled: true, status: 'Cancelled'})
+
+            const docData = await doctorModel.findById(docId)
+            const slotsBooked = docData?.slots_booked || {}
+            if (slotsBooked[appointmentData.slotDate]) {
+                slotsBooked[appointmentData.slotDate] = slotsBooked[appointmentData.slotDate]
+                    .filter(slot => slot !== appointmentData.slotTime)
+                await doctorModel.findByIdAndUpdate(docId, { slots_booked: slotsBooked })
+            }
             res.json({ success: true, message: 'Appointment Cancelled' })
         } else {
             res.json({ success: false, message: 'Cancellation Failed' })
@@ -216,7 +240,7 @@ const doctorDashboard = async (req, res) => {
             earnings,
             appointments: appointments.length,
             patients: patients.length,
-            latestAppointments: appointments.reverse().slice(0,5)
+            latestAppointments: (await hydrateAppointments(appointments)).reverse().slice(0,5)
         }
         res.json({ success: true, dashData })
     } catch (error) {

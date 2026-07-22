@@ -9,31 +9,40 @@ export const AppContext=createContext()
 
 const AppContextProvider= (props) => {
     const currencySymbol = '₹'
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000'
-    const [doctors,setDoctors] = useState(localDoctors)
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`
+    // Do not render fallback doctor data before the API has returned. The local
+    // records do not always contain `available`, which caused a false "Booked"
+    // badge to flash on every reload.
+    const [doctors,setDoctors] = useState([])
     const [token, setToken] = useState(localStorage.getItem('token') ? localStorage.getItem('token') : false)
     const [userData,setUserData] = useState(false)
+    const [pendingRequests, setPendingRequests] = useState(0)
+    const [dataVersion, setDataVersion] = useState(0)
 
     
 
     const getDoctorsData = async ()=> {
+        setPendingRequests(count => count + 1)
         try {
 
             const {data} = await axios.get(backendUrl + '/api/doctor/list')
             if(data.success){
                 setDoctors(data.doctors)
             }else{
-                setDoctors(localDoctors)
+                setDoctors(localDoctors.map(doctor => ({ ...doctor, available: doctor.available !== false })))
                 toast.error(data.message)
             }
             
         } catch (error) {
             console.log(error)
-            setDoctors(localDoctors)
+            setDoctors(localDoctors.map(doctor => ({ ...doctor, available: doctor.available !== false })))
+        } finally {
+            setPendingRequests(count => Math.max(0, count - 1))
         }
     }
 
     const loadUserProfileData= async ()=> {
+        setPendingRequests(count => count + 1)
         try {
 
             const {data} = await axios.get(backendUrl + '/api/user/get-profile',{headers:{token}})
@@ -41,21 +50,21 @@ const AppContextProvider= (props) => {
             if(data.success){
                 setUserData(data.userData)
             }else{
-                // Token was rejected by the server (invalid/expired) - clear it
-                // so the app doesn't keep trying to use a broken token.
                 toast.error(data.message)
-                localStorage.removeItem('token')
-                setToken(false)
-                setUserData(false)
             }
             
         } catch (error) {
             console.log(error)
-            // Network/auth error on this request - also treat as invalid session
-            localStorage.removeItem('token')
-            setToken(false)
-            setUserData(false)
-            toast.error(error.response?.data?.message || error.message)
+            // A backend restart or temporary network outage must not sign the user
+            // out. Only a verified 401 response invalidates the saved session.
+            if (error.response?.status === 401) {
+                localStorage.removeItem('token')
+                setToken(false)
+                setUserData(false)
+                toast.error(error.response?.data?.message || 'Session expired. Please login again.')
+            }
+        } finally {
+            setPendingRequests(count => Math.max(0, count - 1))
         }
     }
 
@@ -65,7 +74,9 @@ const AppContextProvider= (props) => {
         token,setToken,
         backendUrl,
         userData,setUserData,
-        loadUserProfileData
+        loadUserProfileData,
+        isLoading: pendingRequests > 0,
+        dataVersion
     }
 
     useEffect(()=>{
@@ -79,6 +90,33 @@ const AppContextProvider= (props) => {
         setUserData(false)
        }
     },[token])
+
+    useEffect(() => {
+        if (!token) return undefined
+
+        const refreshProfile = () => loadUserProfileData()
+        window.addEventListener('online', refreshProfile)
+        window.addEventListener('focus', refreshProfile)
+
+        return () => {
+            window.removeEventListener('online', refreshProfile)
+            window.removeEventListener('focus', refreshProfile)
+        }
+    }, [token])
+
+    useEffect(() => {
+        const events = new EventSource(`${backendUrl}/api/events`)
+        events.onmessage = ({ data }) => {
+            const event = JSON.parse(data)
+            if (event.type !== 'data-changed') return
+
+            setDataVersion(version => version + 1)
+            getDoctorsData()
+            if (token) loadUserProfileData()
+        }
+
+        return () => events.close()
+    }, [backendUrl, token])
 
     return (
         <AppContext.Provider value={value}>

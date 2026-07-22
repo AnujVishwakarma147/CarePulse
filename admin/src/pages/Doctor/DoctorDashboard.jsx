@@ -3,6 +3,7 @@ import { DoctorContext } from '../../context/DoctorContext'
 import { AppContext } from '../../context/AppContext'
 import { FiDollarSign, FiCalendar, FiUsers, FiList, FiX, FiCheck } from 'react-icons/fi'
 import { motion } from 'framer-motion'
+import Avatar from '../../components/Avatar'
 
 const StatCard = ({ icon, value, label, bgColor, textColor }) => (
   <motion.div 
@@ -67,7 +68,7 @@ const DoctorDashboard = () => {
         <div className='p-2'>
           {dashData.latestAppointments.map((item, index) => (
             <div className='flex items-center px-4 py-3 gap-4 hover:bg-slate-50 rounded-xl transition-colors m-1' key={index}>
-              <img className='rounded-full w-12 h-12 object-cover border border-slate-200' src={item.userData.image} alt="" />
+              <Avatar className='w-12 h-12 text-sm' src={item.userData?.image} name={item.userData?.name} />
               <div className='flex-1 text-sm'>
                 <p className='text-slate-800 font-semibold text-base'>{item.userData.name}</p>
                 <p className='text-slate-500'>{slotDateFormat(item.slotDate)}</p>
@@ -94,7 +95,7 @@ const DoctorDashboard = () => {
                   </button>
                   {/* Jab 'Pending' ho tab 'Confirm' button */}
                   <button onClick={() => confirmAppointment(item._id)} className='px-4 h-10 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white flex items-center justify-center transition-all text-xs font-semibold border border-blue-100' title="Confirm Appointment">
-                    Confirm
+                    {item.specialApprovalRequired ? 'Approve urgent' : 'Confirm'}
                   </button>
                 </div>
               )}

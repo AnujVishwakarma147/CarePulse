@@ -22,14 +22,14 @@ const DoctorsList = () => {
         <h1 className="text-2xl font-display text-ink">All Doctors</h1>
       </div>
 
-      <div className="flex flex-wrap gap-5 pt-2">
+      <div className="flex flex-nowrap gap-5 overflow-x-auto pt-2 pb-4">
         {doctors && doctors.map((item, index) => {
           if (!item) return null;
 
           return (
             <motion.div
               whileHover={{ y: -5 }}
-              className="border border-ink/5 rounded-2xl overflow-hidden bg-white card-shadow hover:shadow-xl hover:shadow-primary/10 transition-all duration-300 w-full sm:w-64 flex flex-col"
+              className="w-64 shrink-0 border border-ink/5 rounded-2xl overflow-hidden bg-white card-shadow hover:shadow-xl hover:shadow-primary/10 transition-all duration-300 flex flex-col"
               key={index}
             >
               <div className='bg-bg-tint overflow-hidden'>
