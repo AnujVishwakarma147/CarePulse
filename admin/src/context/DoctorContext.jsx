@@ -1,19 +1,22 @@
-import { createContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-
-export const DoctorContext = createContext()
+import { DoctorContext } from './DoctorContextValue'
 
 const DoctorContextProvider = (props) => {
 
     const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`
 
-    const [dToken, setDToken] = useState(localStorage.getItem('dToken')?localStorage.getItem('dToken'):'')
+    const [dToken, setDToken] = useState(sessionStorage.getItem('dToken') || '')
     const [appointments,setAppointments] = useState([])
     const [dashData, setDashData] = useState(false)
     const [profileData, setProfileData] = useState(false)
 
-    const getAppointments = async () => {
+    useEffect(() => {
+        localStorage.removeItem('dToken')
+    }, [])
+
+    const getAppointments = useCallback(async () => {
 
         try {
 
@@ -28,15 +31,15 @@ const DoctorContextProvider = (props) => {
             toast.error(error.message)
         }
 
-    }
+    }, [backendUrl, dToken])
 
-    // Naya function: Confirm Appointment
+    // Confirm a pending appointment.
     const confirmAppointment = async (appointmentId) => {
         try {
             const {data} = await axios.post(backendUrl+'/api/doctor/confirm-appointment',{appointmentId},{headers:{dToken}})
             if(data.success){
                 toast.success(data.message)
-                getAppointments() // List ko refresh karega
+                getAppointments()
                 getDashData()
             }else{
                 toast.error(data.message)
@@ -55,6 +58,7 @@ const DoctorContextProvider = (props) => {
             if(data.success){
                 toast.success(data.message)
                 getAppointments()
+                getDashData()
             }else{
                 toast.error(data.message)
             }
@@ -73,6 +77,7 @@ const DoctorContextProvider = (props) => {
             if(data.success){
                 toast.success(data.message)
                 getAppointments()
+                getDashData()
             }else{
                 toast.error(data.message)
             }
@@ -83,7 +88,7 @@ const DoctorContextProvider = (props) => {
 
     }
 
-    const getDashData = async () => {
+    const getDashData = useCallback(async () => {
         try {
 
             const {data} = await axios.get(backendUrl+'/api/doctor/dashboard',{headers:{dToken}})
@@ -97,9 +102,9 @@ const DoctorContextProvider = (props) => {
         } catch (error) {
             toast.error(error.message)
         }
-    }
+    }, [backendUrl, dToken])
 
-    const getProfileData = async () => {
+    const getProfileData = useCallback(async () => {
 
         try {
 
@@ -112,7 +117,7 @@ const DoctorContextProvider = (props) => {
             toast.error(error.message)
         }
 
-    }
+    }, [backendUrl, dToken])
 
     useEffect(() => {
         if (!dToken) return undefined
@@ -127,14 +132,14 @@ const DoctorContextProvider = (props) => {
         }
 
         return () => events.close()
-    }, [dToken, backendUrl])
+    }, [backendUrl, dToken, getAppointments, getDashData, getProfileData])
 
     const value = {
         dToken,setDToken,
         backendUrl,
         appointments,setAppointments,
         getAppointments,
-        confirmAppointment, // Yahan export mein add kiya hai
+        confirmAppointment,
         completeAppointment,
         cancelAppointment,
         dashData,setDashData,

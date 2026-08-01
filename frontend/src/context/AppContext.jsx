@@ -1,10 +1,8 @@
-import { createContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from 'axios'
 import { toast } from "react-toastify";
 import { doctors as localDoctors } from "../assets/assets";
-
-
-export const AppContext=createContext()
+import { AppContext } from './AppContextValue'
 
 
 const AppContextProvider= (props) => {
@@ -21,7 +19,7 @@ const AppContextProvider= (props) => {
 
     
 
-    const getDoctorsData = async ()=> {
+    const getDoctorsData = useCallback(async ()=> {
         setPendingRequests(count => count + 1)
         try {
 
@@ -33,15 +31,14 @@ const AppContextProvider= (props) => {
                 toast.error(data.message)
             }
             
-        } catch (error) {
-            console.log(error)
+        } catch {
             setDoctors(localDoctors.map(doctor => ({ ...doctor, available: doctor.available !== false })))
         } finally {
             setPendingRequests(count => Math.max(0, count - 1))
         }
-    }
+    }, [backendUrl])
 
-    const loadUserProfileData= async ()=> {
+    const loadUserProfileData= useCallback(async ()=> {
         setPendingRequests(count => count + 1)
         try {
 
@@ -54,7 +51,6 @@ const AppContextProvider= (props) => {
             }
             
         } catch (error) {
-            console.log(error)
             // A backend restart or temporary network outage must not sign the user
             // out. Only a verified 401 response invalidates the saved session.
             if (error.response?.status === 401) {
@@ -66,7 +62,7 @@ const AppContextProvider= (props) => {
         } finally {
             setPendingRequests(count => Math.max(0, count - 1))
         }
-    }
+    }, [backendUrl, token])
 
     const value= {
         doctors,getDoctorsData,
@@ -81,7 +77,7 @@ const AppContextProvider= (props) => {
 
     useEffect(()=>{
         getDoctorsData()
-    },[])
+    },[getDoctorsData])
 
     useEffect(()=>{
        if(token){
@@ -89,7 +85,7 @@ const AppContextProvider= (props) => {
        }else{
         setUserData(false)
        }
-    },[token])
+    },[loadUserProfileData, token])
 
     useEffect(() => {
         if (!token) return undefined
@@ -102,7 +98,7 @@ const AppContextProvider= (props) => {
             window.removeEventListener('online', refreshProfile)
             window.removeEventListener('focus', refreshProfile)
         }
-    }, [token])
+    }, [loadUserProfileData, token])
 
     useEffect(() => {
         const events = new EventSource(`${backendUrl}/api/events`)
@@ -116,7 +112,7 @@ const AppContextProvider= (props) => {
         }
 
         return () => events.close()
-    }, [backendUrl, token])
+    }, [backendUrl, getDoctorsData, loadUserProfileData, token])
 
     return (
         <AppContext.Provider value={value}>

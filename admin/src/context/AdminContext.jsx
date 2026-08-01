@@ -1,12 +1,11 @@
-import { createContext, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
-
-export const AdminContext = createContext();
+import { AdminContext } from './AdminContextValue'
 
 const AdminContextProvider = (props) => {
   const [aToken, setAToken] = useState(
-    localStorage.getItem("aToken") ? localStorage.getItem("aToken") : "",
+    sessionStorage.getItem("aToken") || "",
   );
   const [doctors, setDoctors] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -14,7 +13,11 @@ const AdminContextProvider = (props) => {
 
   const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`;
 
-  const getAllDoctors = async () => {
+  useEffect(() => {
+    localStorage.removeItem("aToken");
+  }, []);
+
+  const getAllDoctors = useCallback(async () => {
     try {
       const { data } = await axios.post(
         backendUrl + "/api/admin/all-doctors",
@@ -29,9 +32,9 @@ const AdminContextProvider = (props) => {
     } catch (error) {
       toast.error(error.message);
     }
-  };
+  }, [aToken, backendUrl]);
 
-  const changeAvailability = async (docId) => {
+  const changeAvailability = useCallback(async (docId) => {
     try {
       const { data } = await axios.post(
         backendUrl + "/api/admin/change-availability",
@@ -45,11 +48,11 @@ const AdminContextProvider = (props) => {
         toast.error(data.message);
       }
     } catch (error) {
-      toast.error(error.message);
+        toast.error(error.message);
     }
-  };
+  }, [aToken, backendUrl, getAllDoctors]);
 
-  const getAllAppointments = async () => {
+  const getAllAppointments = useCallback(async () => {
     try {
       const { data } = await axios.get(backendUrl + "/api/admin/appointments", {
         headers: { aToken },
@@ -62,9 +65,9 @@ const AdminContextProvider = (props) => {
     } catch (error) {
       toast.error(error.message);
     }
-  };
+  }, [aToken, backendUrl]);
 
-  const cancelAppointment = async (appointmentId) => {
+  const cancelAppointment = useCallback(async (appointmentId) => {
     try {
       const { data } = await axios.post(
         backendUrl + "/api/admin/cancel-appointment",
@@ -80,9 +83,9 @@ const AdminContextProvider = (props) => {
     } catch (error) {
       toast.error(error.message);
     }
-  };
+  }, [aToken, backendUrl, getAllAppointments]);
 
-  const getDashData = async () => {
+  const getDashData = useCallback(async () => {
     try {
       const { data } = await axios.get(backendUrl + "/api/admin/dashboard", {
         headers: { aToken },
@@ -96,7 +99,7 @@ const AdminContextProvider = (props) => {
     } catch (error) {
       toast.error(error.message);
     }
-  };
+  }, [aToken, backendUrl]);
 
   useEffect(() => {
     if (!aToken) return undefined;
@@ -111,7 +114,7 @@ const AdminContextProvider = (props) => {
     };
 
     return () => events.close();
-  }, [aToken, backendUrl]);
+  }, [aToken, backendUrl, getAllAppointments, getAllDoctors, getDashData]);
 
   const value = {
     aToken,

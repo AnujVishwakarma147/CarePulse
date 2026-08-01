@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { notifyAppointmentCompletion } from '../services/appointmentCompletion.js'
 import { hydrateAppointments } from '../services/hydrateAppointments.js'
 import { getPaymentDeadline } from '../services/appointmentTiming.js'
+import { notifyDoctorCancellation, refundAppointmentPayment } from '../services/appointmentRefund.js'
 
 const uploadCompressedDoctorImage = async (imagePath) => {
     const imageBuffer = await sharp(imagePath)
@@ -17,7 +18,7 @@ const uploadCompressedDoctorImage = async (imagePath) => {
 
     return new Promise((resolve, reject) => {
         const upload = cloudinary.uploader.upload_stream(
-            { resource_type: 'image', folder: 'prescripto/doctors' },
+            { resource_type: 'image', folder: 'CarePulse/doctors' },
             (error, result) => error ? reject(error) : resolve(result)
         )
         upload.end(imageBuffer)
@@ -119,7 +120,7 @@ const appointmentsDoctor = async (req, res) => {
     }
 }
 
-// NAYA FUNCTION: API to confirm appointment by Doctor
+// Confirm a pending appointment and start its payment window.
 const appointmentConfirm = async (req, res) => {
     try {
         const { appointmentId } = req.body
@@ -149,7 +150,7 @@ const appointmentConfirm = async (req, res) => {
                 from: process.env.MAIL_USER,
                 to: appointmentData.userData.email,
                 subject: `Appointment Confirmed - Payment Required`,
-                text: `Hello ${appointmentData.userData.name},\n\nGood news! ${appointmentData.docData.name} has confirmed your appointment on ${appointmentData.slotDate} at ${appointmentData.slotTime}.\n\nPlease complete the payment within ${paymentTiming.paymentWindowMinutes} minute${paymentTiming.paymentWindowMinutes === 1 ? '' : 's'}. Payment closes before the appointment starts; unpaid appointments are automatically cancelled.\n\nThank you,\nPrescripto`
+                text: `Hello ${appointmentData.userData.name},\n\nGood news! ${appointmentData.docData.name} has confirmed your appointment on ${appointmentData.slotDate} at ${appointmentData.slotTime}.\n\nPlease complete the payment within ${paymentTiming.paymentWindowMinutes} minute${paymentTiming.paymentWindowMinutes === 1 ? '' : 's'}. Payment closes before the appointment starts; unpaid appointments are automatically cancelled.\n\nThank you,\nCarePulse`
             }
             transporter.sendMail(mailOptions).catch((emailError) => {
                 console.log("Email sending failed to user: ", emailError.message)
@@ -194,22 +195,76 @@ const appointmentCancel = async (req, res) => {
     try {
         const { appointmentId } = req.body
         const docId = req.docId
-        const appointmentData = await appointmentModel.findById(appointmentId)
+        const existingAppointment = await appointmentModel.findById(appointmentId)
 
-        if(appointmentData && appointmentData.docId === docId){
-            await appointmentModel.findByIdAndUpdate(appointmentId, {cancelled: true, status: 'Cancelled'})
-
-            const docData = await doctorModel.findById(docId)
-            const slotsBooked = docData?.slots_booked || {}
-            if (slotsBooked[appointmentData.slotDate]) {
-                slotsBooked[appointmentData.slotDate] = slotsBooked[appointmentData.slotDate]
-                    .filter(slot => slot !== appointmentData.slotTime)
-                await doctorModel.findByIdAndUpdate(docId, { slots_booked: slotsBooked })
-            }
-            res.json({ success: true, message: 'Appointment Cancelled' })
-        } else {
-            res.json({ success: false, message: 'Cancellation Failed' })
+        if (!existingAppointment || existingAppointment.docId !== docId) {
+            return res.json({ success: false, message: 'Cancellation Failed' })
         }
+
+        if (existingAppointment.cancelled) {
+            return res.json({
+                success: true,
+                message: 'Appointment is already cancelled',
+                refundStatus: existingAppointment.refundStatus
+            })
+        }
+
+        const appointmentData = await appointmentModel.findOneAndUpdate(
+            { _id: appointmentId, docId, cancelled: false },
+            {
+                $set: {
+                    cancelled: true,
+                    status: 'Cancelled',
+                    cancelledAt: Date.now(),
+                    cancelledBy: 'doctor',
+                    refundStatus: existingAppointment.payment ? 'processing' : 'not_required'
+                }
+            },
+            { new: true }
+        )
+
+        if (!appointmentData) {
+            return res.json({ success: true, message: 'Appointment is already cancelled' })
+        }
+
+        const docData = await doctorModel.findById(docId)
+        const slotsBooked = docData?.slots_booked || {}
+        if (slotsBooked[appointmentData.slotDate]) {
+            slotsBooked[appointmentData.slotDate] = slotsBooked[appointmentData.slotDate]
+                .filter(slot => slot !== appointmentData.slotTime)
+            await doctorModel.findByIdAndUpdate(docId, { slots_booked: slotsBooked })
+        }
+
+        let refundResult = { status: 'not_required', amount: 0 }
+        if (appointmentData.payment) {
+            try {
+                refundResult = await refundAppointmentPayment(appointmentData)
+            } catch (refundError) {
+                refundResult = { status: 'failed', amount: appointmentData.amount }
+                await appointmentModel.findByIdAndUpdate(appointmentId, {
+                    refundStatus: 'failed',
+                    refundFailureReason: refundError.message
+                })
+                console.error(`Refund failed for appointment ${appointmentId}:`, refundError.message)
+            }
+        }
+
+        let emailSent = false
+        try {
+            emailSent = await notifyDoctorCancellation(appointmentData, refundResult)
+        } catch (emailError) {
+            console.error(`Cancellation email failed for appointment ${appointmentId}:`, emailError.message)
+        }
+
+        const message = refundResult.status === 'processed'
+            ? 'Appointment cancelled and refund processed'
+            : refundResult.status === 'pending'
+                ? 'Appointment cancelled and refund initiated'
+                : refundResult.status === 'failed'
+                    ? 'Appointment cancelled. Refund needs manual review'
+                    : 'Appointment cancelled and patient notified'
+
+        res.json({ success: true, message, refundStatus: refundResult.status, emailSent })
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
@@ -224,7 +279,7 @@ const doctorDashboard = async (req, res) => {
 
         let earnings = 0
         appointments.map(item => {
-            if(item.isCompleted || item.payment){
+            if(!item.cancelled && (item.isCompleted || item.payment)){
                 earnings += item.amount
             }
         })

@@ -72,7 +72,7 @@ const Contact = () => {
             <FiMessageSquare /> Contact
           </span>
           <h1 className='mt-5 text-3xl font-bold leading-tight text-ink sm:text-4xl lg:text-5xl'>
-            Contact Prescripto support
+            Contact CarePulse support
           </h1>
         </div>
 
@@ -81,7 +81,7 @@ const Contact = () => {
             <img
               className='h-full w-full object-cover object-left'
               src={assets.contact_image}
-              alt='Prescripto care support'
+              alt='CarePulse care support'
             />
             <div className='absolute left-4 top-4 rounded-lg bg-white/90 px-3 py-2 text-xs font-semibold text-primary shadow-sm backdrop-blur'>
               Care team online
@@ -237,14 +237,14 @@ const Contact = () => {
                 <FiBriefcase />
               </span>
               <div>
-                <h2 className='text-xl font-bold'>Careers at Prescripto</h2>
+                <h2 className='text-xl font-bold'>Careers at CarePulse</h2>
                 <p className='mt-2 text-sm leading-6 text-white/70'>
                   Interested in joining the team? Send your profile and preferred role.
                 </p>
               </div>
             </div>
             <a
-              href='mailto:greatstackdev@gmail.com?subject=Careers%20at%20Prescripto'
+              href='mailto:greatstackdev@gmail.com?subject=Careers%20at%20CarePulse'
               className='mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-white px-4 text-sm font-semibold text-primary-dark transition hover:bg-bg-tint'
             >
               Explore jobs

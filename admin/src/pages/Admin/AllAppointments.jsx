@@ -1,8 +1,8 @@
 import React, { useContext, useEffect } from "react"
-import { motion } from "framer-motion"
+import { motion } from "motion/react"
 import { FiXCircle, FiCheckCircle } from "react-icons/fi"
-import { AdminContext } from "../../context/AdminContext"
-import { AppContext } from "../../context/AppContext"
+import { AdminContext } from "../../context/AdminContextValue"
+import { AppContext } from "../../context/AppContextValue"
 import Avatar from "../../components/Avatar"
 
 const StatusPill = ({ item, onCancel }) => {
@@ -39,7 +39,7 @@ const AllApointments = () => {
     if (aToken) {
       getAllAppointments()
     }
-  }, [aToken])
+  }, [aToken, getAllAppointments])
 
   return (
     <div className="w-full max-w-6xl m-5 md:m-8">

@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from "react";
-import { AppContext } from "../context/AppContext";
+import { AppContext } from "../context/AppContextValue";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
@@ -24,7 +24,7 @@ const CompleteProfile = () => {
     if (!token) {
       navigate('/login', { replace: true });
     }
-  }, [token]);
+  }, [navigate, token]);
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();

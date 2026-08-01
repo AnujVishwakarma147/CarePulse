@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useContext } from 'react'
-import {AppContext} from '../context/AppContext'
+import React, { useCallback, useEffect, useState, useContext } from 'react'
+import {AppContext} from '../context/AppContextValue'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 import { useNavigate } from 'react-router-dom'
@@ -41,7 +41,7 @@ const MyAppointment = () => {
 
   const navigate = useNavigate()
 
-  const getUserAppointments = async () => {
+  const getUserAppointments = useCallback(async () => {
     try {
       const {data} = await axios.get(backendUrl+'/api/user/appointments',{headers:{token}})
       if(data.success){
@@ -50,7 +50,7 @@ const MyAppointment = () => {
     } catch (error) {
       toast.error(error.message)
     }
-  }
+  }, [backendUrl, token])
 
   const cancelAppointment = async (appointmentId) => {
     try {
@@ -125,33 +125,37 @@ const MyAppointment = () => {
     if(token){
      getUserAppointments()
     }
-  },[token, dataVersion])
+  },[token, dataVersion, getUserAppointments])
 
 
   return (
     <div className='pb-12 pt-6 sm:pt-10'>
-      <div className='overflow-hidden rounded-3xl bg-primary-dark px-6 py-7 text-white shadow-[0_24px_70px_-35px_rgba(8,52,46,.7)] sm:px-8'>
-        <p className='font-mono text-[10px] uppercase tracking-[.22em] text-white/55'>Patient dashboard</p>
-        <div className='mt-2 flex items-center gap-3'><span className='grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-xl'><FiCalendar/></span><div><h1 className='font-display text-3xl'>My appointments</h1><p className='mt-1 text-sm text-white/65'>Manage your consultations, payments and schedules.</p></div></div>
+      <div className='flex items-center gap-3 border-b border-ink/10 pb-5'>
+        <span className='grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-bg-tint text-lg text-primary'><FiCalendar/></span>
+        <div>
+          <h1 className='font-display text-2xl text-ink sm:text-3xl'>My appointments</h1>
+          <p className='mt-0.5 text-sm text-muted'>Manage your consultations, payments and schedules.</p>
+        </div>
       </div>
-      <div className='mt-6 space-y-4'>
+      <div className='mt-4 space-y-3'>
         {appointments.map((item,index)=>(
-          <div className='grid gap-5 rounded-3xl border border-ink/8 bg-white p-4 shadow-[0_16px_50px_-35px_rgba(8,52,46,.45)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_60px_-35px_rgba(8,52,46,.55)] sm:grid-cols-[8rem_1fr_auto] sm:p-5' key={item._id || index}>
-            <img className='h-36 w-full rounded-2xl bg-bg-tint object-cover object-[center_10%] sm:h-32 sm:w-32' src={item.docData.image} alt={item.docData.name} />
-            <div className='min-w-0'>
-              <div className='flex flex-wrap items-center gap-2'><h2 className='font-display text-xl text-ink'>{item.docData.name}</h2><span className='rounded-full bg-bg-tint px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary'>{item.docData.speciality}</span></div>
-              <div className='mt-4 grid gap-2 text-sm text-muted sm:grid-cols-2'>
-                <p className='flex items-center gap-2'><FiCalendar className='shrink-0 text-primary'/><span>{slotDateFormat(item.slotDate)}</span></p>
-                <p className='flex items-center gap-2'><FiClock className='shrink-0 text-primary'/><span>{item.slotTime}</span></p>
-                <p className='flex items-start gap-2 sm:col-span-2'><FiMapPin className='mt-0.5 shrink-0 text-primary'/><span>{item.docData.address.line1}{item.docData.address.line2 ? `, ${item.docData.address.line2}` : ''}</span></p>
+          <div className='grid grid-cols-[4.5rem_1fr] items-center gap-x-4 gap-y-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-[0_10px_30px_-26px_rgba(8,52,46,.45)] transition-colors hover:border-primary/25 sm:grid-cols-[5.5rem_1fr_auto] sm:px-5 sm:py-4' key={item._id || index}>
+            <img className='h-18 w-18 rounded-xl bg-bg-tint object-cover object-[center_10%] sm:h-22 sm:w-22' src={item.docData.image} alt={item.docData.name} />
+            <div className='min-w-0 self-center'>
+              <h2 className='truncate font-display text-lg text-ink sm:text-xl'>{item.docData.name}</h2>
+              <p className='mt-0.5 text-xs font-semibold uppercase tracking-wider text-primary'>{item.docData.speciality}</p>
+              <div className='mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted'>
+                <p className='flex items-center gap-1.5'><FiCalendar className='shrink-0 text-primary'/><span>{slotDateFormat(item.slotDate)}</span></p>
+                <p className='flex items-center gap-1.5'><FiClock className='shrink-0 text-primary'/><span>{item.slotTime}</span></p>
+                <p className='flex min-w-0 items-start gap-1.5 basis-full'><FiMapPin className='mt-0.5 shrink-0 text-primary'/><span className='truncate'>{item.docData.address.line1}{item.docData.address.line2 ? `, ${item.docData.address.line2}` : ''}</span></p>
               </div>
             </div>
-            <div className='flex min-w-48 flex-col justify-center gap-2'>
-              {item.cancelled && <span className='flex items-center justify-center gap-2 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-600'><FiXCircle/> Cancelled</span>}
-              {!item.cancelled && item.isCompleted && <span className='flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700'><FiCheckCircle/> Completed</span>}
-              {!item.cancelled && !item.isCompleted && item.payment && <span className='flex items-center justify-center gap-2 rounded-xl bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700'><FiCheckCircle/> Payment received</span>}
-              {!item.cancelled && !item.isCompleted && !item.payment && <button onClick={()=>appointmentRazorpay(item._id)} className='flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/15 transition hover:bg-primary-dark'><FiCreditCard/> Pay online</button>}
-              {!item.cancelled && !item.isCompleted && <button onClick={()=>cancelAppointment(item._id)} className='rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50'>Cancel appointment</button>}
+            <div className='col-span-2 flex flex-wrap items-center justify-end gap-3 border-t border-ink/8 pt-3 sm:col-span-1 sm:min-w-44 sm:flex-col sm:items-end sm:border-0 sm:pt-0'>
+              {item.cancelled && <span className='inline-flex items-center gap-1.5 text-sm font-semibold text-red-600'><FiXCircle/> Cancelled</span>}
+              {!item.cancelled && item.isCompleted && <span className='inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600'><FiCheckCircle/> Completed</span>}
+              {!item.cancelled && !item.isCompleted && item.payment && <span className='inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600'><FiCheckCircle/> Payment received</span>}
+              {!item.cancelled && !item.isCompleted && !item.payment && <button onClick={()=>appointmentRazorpay(item._id)} className='inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark'><FiCreditCard/> Pay online</button>}
+              {!item.cancelled && !item.isCompleted && <button onClick={()=>cancelAppointment(item._id)} className='rounded-lg px-2 py-1.5 text-sm font-semibold text-red-600 transition hover:bg-red-50'>Cancel appointment</button>}
             </div>
           </div>
         ))}

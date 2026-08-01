@@ -297,6 +297,8 @@ const paymentRazorpay = async (req,res) => {
         }
 
         const order = await razorpayInstance.orders.create(options)
+        appointmentData.razorpayOrderId = order.id
+        await appointmentData.save()
         res.json({success:true, order})
         
     } catch (error) {
@@ -318,6 +320,9 @@ const verifyRazorpay = async (req,res) => {
 
             const shouldNotify = !appointmentData.payment
             appointmentData.payment = true
+            appointmentData.razorpayOrderId = razorpay_order_id
+            appointmentData.razorpayPaymentId = req.body.razorpay_payment_id || appointmentData.razorpayPaymentId
+            appointmentData.refundStatus = 'not_required'
             await appointmentData.save()
             res.json({success:true, message:"Payment Successful"})
 
@@ -329,13 +334,13 @@ const verifyRazorpay = async (req,res) => {
                         from: process.env.MAIL_USER,
                         to: appointmentData.userData.email,
                         subject: 'Payment Successful - Appointment Confirmed',
-                        text: `Hello ${appointmentData.userData.name},\n\nYour appointment payment has been received successfully.\n\nDoctor: ${appointmentData.docData.name}\n${paymentDetails}\n\nThank you,\nPrescripto`
+                        text: `Hello ${appointmentData.userData.name},\n\nYour appointment payment has been received successfully.\n\nDoctor: ${appointmentData.docData.name}\n${paymentDetails}\n\nThank you,\nCarePulse`
                     }),
                     transporter.sendMail({
                         from: process.env.MAIL_USER,
                         to: appointmentData.docData.email,
                         subject: 'Patient Payment Received',
-                        text: `Hello ${appointmentData.docData.name},\n\nPayment has been completed for the following appointment.\n\nPatient: ${appointmentData.userData.name}\n${paymentDetails}\n\nPrescripto`
+                        text: `Hello ${appointmentData.docData.name},\n\nPayment has been completed for the following appointment.\n\nPatient: ${appointmentData.userData.name}\n${paymentDetails}\n\nCarePulse`
                     })
                 ]).then((results) => {
                     results.forEach((result, index) => {

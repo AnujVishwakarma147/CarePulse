@@ -4,15 +4,15 @@ import "./index.css";
 import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 import AppContextProvider from "./context/AppContext.jsx";
-import CallContextProvider from "./features/meet/context/CallContext.jsx";
+import ChatContextProvider from "./features/chat/context/ChatContext.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <AppContextProvider>
-        <CallContextProvider>
+        <ChatContextProvider>
           <App />
-        </CallContextProvider>
+        </ChatContextProvider>
       </AppContextProvider>
     </BrowserRouter>
   </StrictMode>,

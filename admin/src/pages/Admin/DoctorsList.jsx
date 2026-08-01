@@ -1,6 +1,6 @@
 import React, { useContext, useEffect } from 'react'
-import { AdminContext } from '../../context/AdminContext'
-import { motion } from 'framer-motion'
+import { AdminContext } from '../../context/AdminContextValue'
+import { motion } from 'motion/react'
 
 const DoctorsList = () => {
   const { doctors, aToken, getAllDoctors, changeAvailability } = useContext(AdminContext)
@@ -9,7 +9,7 @@ const DoctorsList = () => {
     if (aToken) {
       getAllDoctors()
     }
-  }, [aToken])
+  }, [aToken, getAllDoctors])
 
   return (
     <motion.div

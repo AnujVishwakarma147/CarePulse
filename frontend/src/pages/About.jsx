@@ -1,7 +1,7 @@
 import React from 'react'
 import { assets } from '../assets/assets'
 import { motion } from 'motion/react'
-import { FiAward, FiCalendar, FiCheckCircle, FiClock, FiCompass, FiShield, FiTarget, FiUsers, FiZap } from 'react-icons/fi'
+import { FiAward, FiCheckCircle, FiClock, FiCompass, FiShield, FiTarget, FiUsers, FiZap } from 'react-icons/fi'
 import PulseDivider from '../components/PulseDivider'
 
 const stats = [
@@ -24,7 +24,7 @@ const features = [
   {
     icon: FiTarget,
     title: 'Personal care',
-    desc: 'Prescripto keeps appointments, reminders, and health access centered around each patient.'
+    desc: 'CarePulse keeps appointments, reminders, and health access centered around each patient.'
   }
 ]
 
@@ -65,7 +65,7 @@ const About = () => {
               Healthcare booking that feels calm, trusted, and premium.
             </h1>
             <p className='mt-5 max-w-2xl text-base leading-7 text-muted'>
-              Prescripto connects patients with verified specialists through a clean appointment experience built for speed, clarity, and confidence.
+              CarePulse connects patients with verified specialists through a clean appointment experience built for speed, clarity, and confidence.
             </p>
 
             <div className='mt-7 grid max-w-xl grid-cols-3 overflow-hidden rounded-2xl border border-ink/8 bg-white/78'>
@@ -102,7 +102,7 @@ const About = () => {
         </div>
         <div className='grid gap-4 text-sm leading-7 text-muted md:grid-cols-2'>
           <p className='rounded-2xl border border-ink/6 bg-white p-5'>
-            We understand how frustrating healthcare scheduling can feel. Prescripto brings doctor discovery, availability, and appointment management into one refined flow.
+            We understand how frustrating healthcare scheduling can feel. CarePulse brings doctor discovery, availability, and appointment management into one refined flow.
           </p>
           <p className='rounded-2xl border border-ink/6 bg-white p-5'>
             Our goal is to bridge the gap between patients and healthcare providers, making quality care easier to reach when it matters most.
@@ -131,7 +131,7 @@ const About = () => {
       <PulseDivider className='my-12' />
 
       <div className='text-center my-10'>
-        <span className='font-mono text-xs uppercase tracking-widest text-primary'>Why Prescripto</span>
+        <span className='font-mono text-xs uppercase tracking-widest text-primary'>Why CarePulse</span>
         <p className='font-display text-3xl text-ink mt-2'>A better way to book care</p>
       </div>
 

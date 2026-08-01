@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AppContext } from "../context/AppContext";
+import { AppContext } from "../context/AppContextValue";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { motion } from "motion/react";

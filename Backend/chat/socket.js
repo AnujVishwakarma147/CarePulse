@@ -4,7 +4,6 @@ import userModel from '../models/userModel.js'
 import conversationModel from './models/conversationModel.js'
 import messageModel from './models/messageModel.js'
 import { authenticateSocket } from './auth.js'
-import { configureMeetSocket } from '../meet/socket.js'
 
 const personalRoom = (role, id) => `chat:${role}:${id}`
 const lastSeen = new Map()
@@ -48,7 +47,7 @@ const getContacts = async (actor) => {
         const userIds = await appointmentModel.distinct('userId', { docId: actor.id })
         const users = await userModel.find({ _id: { $in: userIds } }).select('name image email').lean()
         return [
-            { id: process.env.ADMIN_EMAIL?.trim().toLowerCase(), role: 'admin', name: 'Prescripto Admin', subtitle: 'Support' },
+            { id: process.env.ADMIN_EMAIL?.trim().toLowerCase(), role: 'admin', name: 'CarePulse Admin', subtitle: 'Support' },
             ...users.map(item => ({ id: item._id.toString(), role: 'user', name: item.name, image: item.image, subtitle: item.email }))
         ]
     }
@@ -116,8 +115,6 @@ export const configureChat = (io) => {
                 reply({ success: true, message: payload })
             } catch (error) { reply({ success: false, message: error.message }) }
         })
-
-        configureMeetSocket({ socket, namespace: chat, actor, canTalk, personalRoom })
 
         socket.on('disconnect', () => {
             setTimeout(() => {

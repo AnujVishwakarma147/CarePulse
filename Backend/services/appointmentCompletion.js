@@ -24,8 +24,8 @@ const sendCompletionEmail = async (appointment, recipient) => {
     await transporter.sendMail({
         from: process.env.MAIL_USER,
         to: recipientData.email,
-        subject: 'Appointment Completed - Prescripto',
-        text: `Hello ${recipientData.name},\n\nThe appointment with ${otherName} scheduled for ${appointment.slotDate} at ${appointment.slotTime} has been completed.\n\nThank you,\nPrescripto`
+        subject: 'Appointment Completed - CarePulse',
+        text: `Hello ${recipientData.name},\n\nThe appointment with ${otherName} scheduled for ${appointment.slotDate} at ${appointment.slotTime} has been completed.\n\nThank you,\nCarePulse`
     })
 }
 

@@ -17,7 +17,8 @@ import passwordResetRouter from './routes/passwordResetRoute.js'
 import { completeExpiredAppointments } from './services/appointmentCompletion.js'
 import { broadcastDataChange, realtimeEvents } from './services/realtime.js'
 import { getAppointmentStartTime } from './services/appointmentTiming.js'
-import http from 'http'
+import https from 'https'
+import fs from 'fs'
 import { Server as SocketServer } from 'socket.io'
 import { configureChat } from './chat/socket.js'
 import { spawn } from 'child_process'
@@ -25,16 +26,19 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const backendDirectory = path.dirname(fileURLToPath(import.meta.url))
+const certificateDirectory = path.resolve(backendDirectory, '../certificates')
 const adminDirectory = path.resolve(backendDirectory, '../admin')
 let adminDevProcess = null
 
 const isAdminServerReady = async () => {
-    try {
-        const response = await fetch('http://localhost:5175', { signal: AbortSignal.timeout(1200) })
-        return response.ok
-    } catch {
-        return false
-    }
+    return new Promise(resolve => {
+        const request = https.get('https://localhost:5175', { rejectUnauthorized: false }, response => {
+            response.resume()
+            resolve(response.statusCode >= 200 && response.statusCode < 500)
+        })
+        request.setTimeout(1200, () => request.destroy())
+        request.on('error', () => resolve(false))
+    })
 }
 
 const requiredEnvVars = [
@@ -52,7 +56,10 @@ if (missingEnvVars.length > 0) {
 // app config
 const app = express()
 const port = process.env.PORT || 4000
-const httpServer = http.createServer(app)
+const httpServer = https.createServer({
+    pfx: fs.readFileSync(path.join(certificateDirectory, 'appointment-local.pfx')),
+    passphrase: 'appointment-local'
+}, app)
 const io = new SocketServer(httpServer, {
     cors: { origin: true, credentials: true }
 })
@@ -66,11 +73,8 @@ app.use(express.json())
 app.use(cors())
 app.use(passport.initialize())
 app.use('/sounds', express.static(path.join(backendDirectory, 'sound')))
-
 app.get('/api/events', realtimeEvents)
 
-// Local-development convenience: browsers cannot start OS processes directly.
-// This endpoint starts Vite only while the backend is not running in production.
 app.post('/api/dev/start-admin', async (req, res) => {
     if (process.env.NODE_ENV === 'production') {
         return res.status(403).json({ success: false, message: 'Development launcher is disabled in production' })
@@ -232,5 +236,5 @@ app.use((err, req, res, next) => {
 })
 
 httpServer.listen(port, () =>
-    console.log(`Server running on port http://localhost:${port}`)
+    console.log(`Server running`)
 )

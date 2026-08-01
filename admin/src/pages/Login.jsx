@@ -1,9 +1,10 @@
-import React, { useContext, useState } from 'react'
-import { AdminContext } from '../context/AdminContext'
-import { DoctorContext } from '../context/DoctorContext'
+import React, { useContext, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { AdminContext } from '../context/AdminContextValue'
+import { DoctorContext } from '../context/DoctorContextValue'
 import axios from 'axios'
 import { toast } from 'react-toastify'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { FiMail, FiLock, FiArrowRight, FiShield, FiUser, FiEye, FiEyeOff, FiKey } from 'react-icons/fi'
 
 const Field = ({ icon, label, children }) => (
@@ -19,7 +20,10 @@ const Field = ({ icon, label, children }) => (
 const inputCls = "w-full pl-10 pr-10 py-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all duration-200"
 
 const Login = () => {
-  const [state, setState] = useState('Admin')
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const pathRole = pathname.startsWith('/doctor') ? 'Doctor' : 'Admin'
+  const [state, setState] = useState(pathRole)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false) 
@@ -31,6 +35,16 @@ const Login = () => {
   
   const { setAToken, backendUrl } = useContext(AdminContext)
   const { setDToken } = useContext(DoctorContext)
+
+  useEffect(() => {
+    setState(pathRole)
+    setMode('login')
+    setEmail('')
+    setPassword('')
+    setOtp('')
+    setConfirmPassword('')
+    setResetToken('')
+  }, [pathRole])
 
   const onSubmitHandler = async (event) => {
     event.preventDefault()
@@ -80,16 +94,22 @@ const Login = () => {
       if (state === 'Admin') {
         const { data } = await axios.post(backendUrl + '/api/admin/login', { email: cleanEmail, password: cleanPassword })
         if (data.success) {
-          localStorage.setItem('aToken', data.token)
+          sessionStorage.removeItem('dToken')
+          setDToken('')
+          sessionStorage.setItem('aToken', data.token)
           setAToken(data.token);
+          navigate('/admin-dashboard', { replace: true })
         } else {
           toast.error(data.message)
         }
       } else {
         const { data } = await axios.post(backendUrl + '/api/doctor/login', { email: cleanEmail, password: cleanPassword })
         if (data.success) {
-          localStorage.setItem('dToken', data.token)
+          sessionStorage.removeItem('aToken')
+          setAToken('')
+          sessionStorage.setItem('dToken', data.token)
           setDToken(data.token);
+          navigate('/doctor-dashboard', { replace: true })
         } else {
           toast.error(data.message)
         }
@@ -102,6 +122,7 @@ const Login = () => {
   }
 
   const switchRole = (nextRole) => {
+    navigate(nextRole === 'Doctor' ? '/doctor-login' : '/admin-login', { replace: true })
     setState(nextRole)
     setMode('login')
     setEmail('')
@@ -134,7 +155,7 @@ const Login = () => {
         </div>
 
         <Field icon={<FiMail />} label="Email Address">
-          <input onChange={(e) => setEmail(e.target.value)} value={email} className={inputCls} type="email" placeholder="admin@prescripto.com" required disabled={mode === 'verify' || mode === 'reset'} />
+          <input onChange={(e) => setEmail(e.target.value)} value={email} className={inputCls} type="email" placeholder={state === 'Admin' ? 'admin@CarePulse.com' : 'doctor@example.com'} required disabled={mode === 'verify' || mode === 'reset'} />
         </Field>
 
         {mode === 'verify' && (

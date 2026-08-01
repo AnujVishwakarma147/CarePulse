@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react'
-import { AppContext } from '../context/AppContext'
+import { AppContext } from '../context/AppContextValue'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { HiBadgeCheck } from 'react-icons/hi'

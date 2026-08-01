@@ -1,1 +1,26 @@
+# Dependencies
+**/node_modules/
+
+# Environment files (keep safe templates in Git)
+**/.env
+!**/.env.example
+
+# Generated builds and caches
+**/dist/
+**/.vite/
+**/.vite-temp/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local credentials and certificates
 doctor_credentials.csv
+certificates/*.pfx
+certificates/*.cer
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -11,7 +11,6 @@ doctorRouter.get('/appointments', authDoctor, appointmentsDoctor)
 doctorRouter.post('/complete-appointment', authDoctor, appointmentComplete)
 doctorRouter.post('/cancel-appointment', authDoctor, appointmentCancel)
 
-// YAHAN NAYA ROUTE ADD KIYA HAI:
 doctorRouter.post('/confirm-appointment', authDoctor, appointmentConfirm) 
 
 doctorRouter.get('/dashboard', authDoctor, doctorDashboard)

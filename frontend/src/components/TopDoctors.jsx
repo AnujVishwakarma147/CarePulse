@@ -1,6 +1,6 @@
 import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
-import { AppContext } from "../context/AppContext";
+import { AppContext } from "../context/AppContextValue";
 import { motion } from "motion/react";
 import { HiBadgeCheck } from "react-icons/hi";
 import { FiArrowRight, FiMapPin, FiStar } from "react-icons/fi";

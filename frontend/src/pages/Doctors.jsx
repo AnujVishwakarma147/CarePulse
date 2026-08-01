@@ -1,7 +1,7 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AppContext } from '../context/AppContext'
-import { motion, AnimatePresence } from 'motion/react'
+import { AppContext } from '../context/AppContextValue'
+import { motion } from 'motion/react'
 import { HiBadgeCheck, HiFilter } from 'react-icons/hi'
 
 const specialities = [
@@ -38,17 +38,17 @@ const Doctors = () => {
   const navigate = useNavigate()
   const { doctors } = useContext(AppContext)
 
-  const applyFilter = () => {
+  const applyFilter = useCallback(() => {
     if (speciality) {
       setFilterDoc(doctors.filter(doc => doc.speciality === speciality))
     } else {
       setFilterDoc(doctors)
     }
-  }
+  }, [doctors, speciality])
 
   useEffect(() => {
     applyFilter()
-  }, [doctors, speciality])
+  }, [applyFilter])
 
   return (
     <div className='py-10'>
@@ -65,9 +65,7 @@ const Doctors = () => {
           <HiFilter /> Filters
         </button>
 
-        <AnimatePresence>
-          {(showFilter || true) && (
-            <div className={`flex-col gap-3 text-sm min-w-56 ${showFilter ? 'flex' : 'hidden sm:flex'}`}>
+        <div className={`flex-col gap-3 text-sm min-w-56 ${showFilter ? 'flex' : 'hidden sm:flex'}`}>
               <p
                 onClick={() => navigate('/doctors')}
                 className={`w-[94vw] sm:w-auto px-4 py-2.5 rounded-xl border transition-all cursor-pointer font-medium ${!speciality ? 'bg-primary text-white border-primary' : 'border-ink/10 text-ink/70 hover:border-primary/40 hover:text-primary'}`}
@@ -83,9 +81,7 @@ const Doctors = () => {
                   {s}
                 </p>
               ))}
-            </div>
-          )}
-        </AnimatePresence>
+        </div>
 
         <motion.div
           variants={container}

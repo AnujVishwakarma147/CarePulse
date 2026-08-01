@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { AdminContext } from '../context/AdminContext'
-import { DoctorContext } from '../context/DoctorContext'
+import { AdminContext } from '../context/AdminContextValue'
+import { DoctorContext } from '../context/DoctorContextValue'
 import Avatar from '../components/Avatar'
 import { FiArrowLeft, FiMessageCircle, FiSend, FiSmile } from 'react-icons/fi'
-import { CallContext } from '../features/meet/context/CallContext'
+import { ChatContext } from '../features/chat/context/ChatContextValue'
 import { isTypingKey, playSendSound, playTypingSound, primeChatSounds } from '../features/chat/audio/chatSounds'
 
 const emojis = ['😀', '😂', '😊', '😍', '🙏', '👍', '❤️', '🎉', '🤒', '💊', '🩺', '👨‍⚕️', '👩‍⚕️']
@@ -15,7 +15,7 @@ const Chat = () => {
   const role = aToken ? 'admin' : 'doctor'
   const token = aToken || dToken
   const backendUrl = adminBackendUrl || doctorBackendUrl
-  const { socket, presence, unread, setActiveChat, markRead } = useContext(CallContext)
+  const { socket, presence, unread, setActiveChat, markRead } = useContext(ChatContext)
   const [contacts, setContacts] = useState([])
   const [selected, setSelected] = useState(null)
   const [messages, setMessages] = useState([])

@@ -1,8 +1,8 @@
 import { useContext, useEffect } from 'react'
-import { DoctorContext } from '../../context/DoctorContext'
-import { AppContext } from '../../context/AppContext'
+import { DoctorContext } from '../../context/DoctorContextValue'
+import { AppContext } from '../../context/AppContextValue'
 import { FiDollarSign, FiCalendar, FiUsers, FiList, FiX, FiCheck } from 'react-icons/fi'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import Avatar from '../../components/Avatar'
 
 const StatCard = ({ icon, value, label, bgColor, textColor }) => (
@@ -21,13 +21,12 @@ const StatCard = ({ icon, value, label, bgColor, textColor }) => (
 )
 
 const DoctorDashboard = () => {
-  // Yahan 'confirmAppointment' ko import kiya hai
   const { dToken, dashData, getDashData, cancelAppointment, confirmAppointment, completeAppointment } = useContext(DoctorContext)
   const { currency, slotDateFormat } = useContext(AppContext)
 
   useEffect(() => {
     if (dToken) getDashData()
-  }, [dToken])
+  }, [dToken, getDashData])
 
   return dashData && (
     <motion.div 

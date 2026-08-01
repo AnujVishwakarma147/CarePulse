@@ -6,7 +6,7 @@ const sections = [
     id: 'information',
     title: '1. Information we collect',
     body: [
-      'We collect the details needed to create your account, manage appointment requests, and support your use of Prescripto.',
+      'We collect the details needed to create your account, manage appointment requests, and support your use of CarePulse.',
       'This may include your name, email address, phone number, profile information, appointment preferences, and booking history.'
     ]
   },
@@ -23,7 +23,7 @@ const sections = [
     title: '3. When information is shared',
     body: [
       'When you book an appointment, necessary booking details may be shared with the selected healthcare provider so they can prepare for your visit.',
-      'Prescripto does not sell your personal information.'
+      'CarePulse does not sell your personal information.'
     ]
   },
   {
@@ -56,7 +56,7 @@ const PrivacyPolicy = () => {
             Privacy Policy
           </h1>
           <p className='mt-3 max-w-2xl text-sm leading-7 text-muted'>
-            This policy explains how Prescripto handles information when you create an account, book appointments, or contact our support team.
+            This policy explains how CarePulse handles information when you create an account, book appointments, or contact our support team.
           </p>
           <p className='mt-4 font-mono text-xs uppercase tracking-widest text-muted'>Last updated: July 16, 2026</p>
         </div>
@@ -84,7 +84,7 @@ const PrivacyPolicy = () => {
                 <div>
                   <h2 className='font-display text-xl text-ink'>Simple summary</h2>
                   <p className='mt-2 text-sm leading-7 text-muted'>
-                    Prescripto uses your information to run account, booking, support, and appointment features. We keep the policy direct so you can understand the basics without reading a wall of legal text.
+                    CarePulse uses your information to run account, booking, support, and appointment features. We keep the policy direct so you can understand the basics without reading a wall of legal text.
                   </p>
                 </div>
               </div>

@@ -1,9 +1,9 @@
 import React, { useContext, useEffect, useState } from 'react'
-import { DoctorContext } from '../../context/DoctorContext'
-import { AppContext } from '../../context/AppContext'
+import { DoctorContext } from '../../context/DoctorContextValue'
+import { AppContext } from '../../context/AppContextValue'
 import axios from 'axios'
 import { toast } from 'react-toastify'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { FiEdit2, FiCheck, FiMapPin, FiDollarSign, FiInfo, FiStar, FiCamera } from 'react-icons/fi'
 
 const DoctorProfile = () => {
@@ -47,7 +47,7 @@ const DoctorProfile = () => {
 
   useEffect(() => {
     if (dToken) getProfileData()
-  }, [dToken])
+  }, [dToken, getProfileData])
 
   const inputStyle = "w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50 text-slate-800 outline-none focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
 

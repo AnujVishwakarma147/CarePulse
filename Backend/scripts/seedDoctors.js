@@ -24,7 +24,7 @@ const uploadDoctorImage = async (imagePath) => {
 
   return new Promise((resolve, reject) => {
     const upload = cloudinary.uploader.upload_stream(
-      { resource_type: 'image', folder: 'prescripto/doctors' },
+      { resource_type: 'image', folder: 'CarePulse/doctors' },
       (error, result) => error ? reject(error) : resolve(result)
     )
     upload.end(imageBuffer)
@@ -38,7 +38,7 @@ const makeEmail = (name, index) => {
     .replace(/[^a-z0-9]+/g, '.')
     .replace(/^\.|\.$/g, '')
 
-  return `${slug || `doctor${index + 1}`}@prescripto.test`
+  return `${slug || `doctor${index + 1}`}@CarePulse.test`
 }
 
 const loadDoctorsFromAssets = async () => {

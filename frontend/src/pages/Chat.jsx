@@ -1,8 +1,8 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { AppContext } from '../context/AppContext'
+import { AppContext } from '../context/AppContextValue'
 import Avatar from '../components/Avatar'
 import { FiArrowLeft, FiLock, FiMessageCircle, FiSearch, FiSend, FiSmile } from 'react-icons/fi'
-import { CallContext } from '../features/meet/context/CallContext'
+import { ChatContext } from '../features/chat/context/ChatContextValue'
 import { isTypingKey, playSendSound, playTypingSound, primeChatSounds } from '../features/chat/audio/chatSounds'
 
 const emojis = ['😀', '😂', '😊', '😍', '🙏', '👍', '❤️', '🎉', '🤒', '💊', '🩺', '👨‍⚕️', '👩‍⚕️']
@@ -16,7 +16,7 @@ const presenceText = status => {
 
 const Chat = () => {
   const { backendUrl, token, userData } = useContext(AppContext)
-  const { socket, presence, unread, setActiveChat, markRead } = useContext(CallContext)
+  const { socket, presence, unread, setActiveChat, markRead } = useContext(ChatContext)
   const [contacts, setContacts] = useState([])
   const [selected, setSelected] = useState(null)
   const [messages, setMessages] = useState([])

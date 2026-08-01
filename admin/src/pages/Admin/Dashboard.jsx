@@ -1,11 +1,11 @@
 import React, { useEffect, useContext } from 'react'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { FaUserMd } from 'react-icons/fa'
 import { HiOutlineCalendarDays } from 'react-icons/hi2'
 import { PiUsersThreeBold } from 'react-icons/pi'
 import { FiXCircle, FiCheckCircle, FiClipboard } from 'react-icons/fi'
-import { AdminContext } from '../../context/AdminContext'
-import { AppContext } from '../../context/AppContext'
+import { AdminContext } from '../../context/AdminContextValue'
+import { AppContext } from '../../context/AppContextValue'
 import Avatar from '../../components/Avatar'
 
 const StatCard = ({ icon, value, label, delay }) => (
@@ -61,7 +61,7 @@ const Dashboard = () => {
     if (aToken) {
       getDashData()
     }
-  }, [aToken])
+  }, [aToken, getDashData])
 
   return dashData && (
     <div className="m-5 md:m-8 max-w-6xl">

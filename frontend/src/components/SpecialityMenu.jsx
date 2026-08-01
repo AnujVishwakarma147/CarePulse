@@ -44,7 +44,7 @@ const SpecialityMenu = () => {
           viewport={{ once: true, amount: 0.2 }}
           className='mt-8 flex gap-3.5 overflow-x-auto pb-4 pr-8'
         >
-          {specialityData.map((it, index) => (
+          {specialityData.map((it) => (
             <motion.div variants={item} key={it.speciality}>
               <Link onClick={() => scrollTo(0, 0)} className='group relative flex h-40 w-36 shrink-0 flex-col justify-between overflow-hidden rounded-lg border border-white bg-white/82 p-3.5 shadow-[0_18px_48px_-38px_rgba(11,43,38,0.7)] transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:bg-white hover:shadow-[0_24px_60px_-40px_rgba(11,43,38,0.85)]' to={`/doctors/${it.speciality}`}>
                 <div className='absolute inset-x-0 top-0 h-1 bg-linear-to-r from-primary via-accent to-primary-light opacity-0 transition-opacity duration-300 group-hover:opacity-100' />

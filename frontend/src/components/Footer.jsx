@@ -37,7 +37,7 @@ const Footer = () => {
             <div className='flex h-11 w-11 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15'>
               <FaStethoscope className='text-accent-light text-lg' />
             </div>
-            <span className='font-display text-xl text-white'>Prescripto</span>
+            <span className='font-display text-xl text-white'>CarePulse</span>
           </div>
           <p className='max-w-xl text-white/66 leading-7'>
             A concierge platform connecting you with verified, board-certified doctors — so booking care feels as easy as booking a table.
@@ -77,7 +77,7 @@ const Footer = () => {
       </motion.div>
 
       <div className='relative border-t border-white/10'>
-        <p className='py-6 text-xs text-center text-white/50 font-mono tracking-wide'>© 2026 PRESCRIPTO — ALL RIGHTS RESERVED</p>
+        <p className='py-6 text-xs text-center text-white/50 font-mono tracking-wide'>© 2026 CarePulse — ALL RIGHTS RESERVED</p>
       </div>
     </footer>
   )

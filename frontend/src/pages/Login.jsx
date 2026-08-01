@@ -1,5 +1,5 @@
 import React, { useState, useContext, useEffect } from "react";
-import { AppContext } from "../context/AppContext";
+import { AppContext } from "../context/AppContextValue";
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -12,7 +12,7 @@ const highlights = [
   {
     icon: HiBadgeCheck,
     title: 'Verified specialists',
-    desc: 'Every doctor on Prescripto is licensed and background-checked before joining the network.'
+    desc: 'Every doctor on CarePulse is licensed and background-checked before joining the network.'
   },
   {
     icon: FiClock,
@@ -86,7 +86,7 @@ const Login = () => {
       toast.error('Google login failed. Please try again.');
       navigate('/login?mode=login', { replace: true });
     }
-  }, []);
+  }, [navigate, setToken]);
 
   const setAuthMode = (mode) => {
     setState(mode);
@@ -213,7 +213,7 @@ const Login = () => {
           </svg>
 
           <div className="relative z-10 flex items-center gap-2">
-            <span className="font-display text-2xl text-white tracking-tight">Prescripto</span>
+            <span className="font-display text-2xl text-white tracking-tight">CarePulse</span>
           </div>
 
           <div className="relative z-10 flex flex-col gap-8">
@@ -242,7 +242,7 @@ const Login = () => {
           <form onSubmit={onSubmitHandler} className="flex flex-col gap-4 w-full max-w-90">
 
             <span className='flex items-center gap-2 font-mono text-[11px] uppercase text-primary bg-bg-tint px-3 py-1 rounded-full w-fit'>
-              <HiBadgeCheck /> Prescripto Account
+              <HiBadgeCheck /> CarePulse Account
             </span>
 
             {(state === "Sign Up" || state === "Login") && (

@@ -1,14 +1,14 @@
 import React, { useContext } from 'react'
-import { AdminContext } from '../context/AdminContext'
-import { DoctorContext } from '../context/DoctorContext'
+import { AdminContext } from '../context/AdminContextValue'
+import { DoctorContext } from '../context/DoctorContextValue'
 import { NavLink } from 'react-router-dom'
-import { FiHome, FiCalendar, FiUserPlus, FiUsers, FiUser, FiMessageCircle, FiVideo } from 'react-icons/fi'
-import { CallContext } from '../features/meet/context/CallContext'
+import { FiHome, FiCalendar, FiUserPlus, FiUsers, FiUser, FiMessageCircle } from 'react-icons/fi'
+import { ChatContext } from '../features/chat/context/ChatContextValue'
 
 const Sidebar = () => {
   const { aToken } = useContext(AdminContext)
   const { dToken } = useContext(DoctorContext)
-  const { totalUnread } = useContext(CallContext)
+  const { totalUnread } = useContext(ChatContext)
 
   const navItemClass = ({ isActive }) =>
     `flex items-center gap-3 py-3.5 px-4 md:px-6 md:min-w-64 rounded-xl cursor-pointer transition-all duration-200 font-medium ${
@@ -38,7 +38,6 @@ const Sidebar = () => {
           <NavLink className={navItemClass} to={'/chat'}>
             <span className='relative grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white shadow-[0_8px_18px_-10px_rgba(37,211,102,.9)]'><FiMessageCircle className='text-lg' />{!!totalUnread && <span className='absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white'>{totalUnread > 99 ? '99+' : totalUnread}</span>}</span> <p className='hidden md:block tracking-wide'>Messages</p>
           </NavLink>
-          <NavLink className={navItemClass} to={'/meet'}><span className='relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#1a73e8] text-white shadow-[0_8px_18px_-10px_rgba(26,115,232,.9)]'><FiVideo className='relative z-10 text-lg'/><span className='absolute bottom-0 left-0 h-2 w-1/2 bg-[#34a853]'/><span className='absolute bottom-0 right-0 h-2 w-1/2 bg-[#fbbc04]'/><span className='absolute right-0 top-0 h-2 w-2 bg-[#ea4335]'/></span><p className='hidden md:block tracking-wide'>Meet</p></NavLink>
         </ul>
       )}
 
@@ -56,7 +55,6 @@ const Sidebar = () => {
           <NavLink className={navItemClass} to={'/chat'}>
             <span className='relative grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white shadow-[0_8px_18px_-10px_rgba(37,211,102,.9)]'><FiMessageCircle className='text-lg' />{!!totalUnread && <span className='absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white'>{totalUnread > 99 ? '99+' : totalUnread}</span>}</span> <p className='hidden md:block tracking-wide'>Messages</p>
           </NavLink>
-          <NavLink className={navItemClass} to={'/meet'}><span className='relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#1a73e8] text-white shadow-[0_8px_18px_-10px_rgba(26,115,232,.9)]'><FiVideo className='relative z-10 text-lg'/><span className='absolute bottom-0 left-0 h-2 w-1/2 bg-[#34a853]'/><span className='absolute bottom-0 right-0 h-2 w-1/2 bg-[#fbbc04]'/><span className='absolute right-0 top-0 h-2 w-2 bg-[#ea4335]'/></span><p className='hidden md:block tracking-wide'>Meet</p></NavLink>
         </ul>
       )}
     </div>

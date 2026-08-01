@@ -1,10 +1,10 @@
 import React, { useContext, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import {
   FiUser, FiMail, FiLock, FiClock,
   FiBookOpen, FiMapPin, FiFileText, FiUploadCloud, FiArrowRight
 } from 'react-icons/fi'
-import { AdminContext } from '../../context/AdminContext'
+import { AdminContext } from '../../context/AdminContextValue'
 import { toast } from 'react-toastify'
 import axios from 'axios'
 

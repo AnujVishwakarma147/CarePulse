@@ -1,29 +1,25 @@
-import React, { useContext } from 'react'
+import React, { lazy, Suspense, useContext } from 'react'
 import { Route, Routes, Navigate } from 'react-router-dom'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 
 // Context
-import { AdminContext } from './context/AdminContext'
-import { DoctorContext } from './context/DoctorContext'
+import { AdminContext } from './context/AdminContextValue'
+import { DoctorContext } from './context/DoctorContextValue'
 
 // Components
 import Navbar from './components/Navbar' 
 import Sidebar from './components/Sidebar'
-import Login from './pages/Login'
 
-// Admin Pages
-import Dashboard from './pages/Admin/Dashboard'
-import AllApointments from './pages/Admin/AllAppointments'
-import AddDoctor from './pages/Admin/AddDoctor'
-import DoctorsList from './pages/Admin/DoctorsList'
-
-// Doctor Pages
-import DoctorDashboard from './pages/Doctor/DoctorDashboard'
-import DoctorAppointments from './pages/Doctor/DoctorAppointments'
-import DoctorProfile from './pages/Doctor/DoctorProfile'
-import Chat from './pages/Chat'
-import Meet from './features/meet/pages/Meet'
+const Login = lazy(() => import('./pages/Login'))
+const Dashboard = lazy(() => import('./pages/Admin/Dashboard'))
+const AllApointments = lazy(() => import('./pages/Admin/AllAppointments'))
+const AddDoctor = lazy(() => import('./pages/Admin/AddDoctor'))
+const DoctorsList = lazy(() => import('./pages/Admin/DoctorsList'))
+const DoctorDashboard = lazy(() => import('./pages/Doctor/DoctorDashboard'))
+const DoctorAppointments = lazy(() => import('./pages/Doctor/DoctorAppointments'))
+const DoctorProfile = lazy(() => import('./pages/Doctor/DoctorProfile'))
+const Chat = lazy(() => import('./pages/Chat'))
 
 const App = () => {
   const { aToken } = useContext(AdminContext)
@@ -55,23 +51,26 @@ const App = () => {
         
         {/* Scrollable Content Area */}
         <div className='flex-1 h-[calc(100vh-73px)] overflow-y-auto overflow-x-hidden custom-scrollbar'>
+          <Suspense fallback={<div className='min-h-full' />}>
           <Routes>
             {/* Smart Default Route */}
             <Route path='/' element={aToken ? <Navigate to="/admin-dashboard" /> : <Navigate to="/doctor-dashboard" />} />
+            <Route path='/admin-login' element={<Navigate to={aToken ? '/admin-dashboard' : '/doctor-dashboard'} replace />} />
+            <Route path='/doctor-login' element={<Navigate to={dToken ? '/doctor-dashboard' : '/admin-dashboard'} replace />} />
             
             {/* Admin Routes */}
-            <Route path='/admin-dashboard' element={<Dashboard />} />
-            <Route path='/all-appointments' element={<AllApointments />} />
-            <Route path='/add-doctor' element={<AddDoctor />} />
-            <Route path='/doctor-list' element={<DoctorsList />} />
+            <Route path='/admin-dashboard' element={aToken ? <Dashboard /> : <Navigate to="/doctor-dashboard" replace />} />
+            <Route path='/all-appointments' element={aToken ? <AllApointments /> : <Navigate to="/doctor-dashboard" replace />} />
+            <Route path='/add-doctor' element={aToken ? <AddDoctor /> : <Navigate to="/doctor-dashboard" replace />} />
+            <Route path='/doctor-list' element={aToken ? <DoctorsList /> : <Navigate to="/doctor-dashboard" replace />} />
             <Route path='/chat' element={<Chat />} />
-            <Route path='/meet' element={<Meet />} />
 
             {/* Doctor Routes */}
-            <Route path='/doctor-dashboard' element={<DoctorDashboard />} />
-            <Route path='/doctor-appointments' element={<DoctorAppointments />} />
-            <Route path='/doctor-profile' element={<DoctorProfile />} />
+            <Route path='/doctor-dashboard' element={dToken ? <DoctorDashboard /> : <Navigate to="/admin-dashboard" replace />} />
+            <Route path='/doctor-appointments' element={dToken ? <DoctorAppointments /> : <Navigate to="/admin-dashboard" replace />} />
+            <Route path='/doctor-profile' element={dToken ? <DoctorProfile /> : <Navigate to="/admin-dashboard" replace />} />
           </Routes>
+          </Suspense>
         </div>
       </div>
     </div>
@@ -83,7 +82,7 @@ const App = () => {
       
       <ToastContainer theme="colored" position="top-right" autoClose={3000} />
       <div className="z-10 w-full">
-        <Login />
+        <Suspense fallback={<div className='min-h-screen' />}><Login /></Suspense>
       </div>
     </div>
   )

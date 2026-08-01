@@ -1,14 +1,28 @@
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import { assets } from "../assets/assets";
 import { NavLink, useNavigate } from 'react-router-dom';
-import { AppContext } from '../context/AppContext';
+import { AppContext } from '../context/AppContextValue';
 import { motion, AnimatePresence } from 'motion/react';
 import { HiMenu, HiX, HiChevronDown } from 'react-icons/hi';
-import { FiUser, FiCalendar, FiLogOut, FiLogIn, FiUserPlus, FiShield, FiMessageCircle, FiVideo } from 'react-icons/fi';
+import { FiUser, FiCalendar, FiLogOut, FiLogIn, FiUserPlus, FiShield, FiMessageCircle } from 'react-icons/fi';
 import Avatar from './Avatar';
-import { CallContext } from '../features/meet/context/CallContext';
+import { ChatContext } from '../features/chat/context/ChatContextValue';
 
-const adminPanelUrl = import.meta.env.VITE_ADMIN_PANEL_URL || 'http://localhost:5175';
+const configuredAdminPanelUrl = import.meta.env.VITE_ADMIN_PANEL_URL;
+
+const getAdminPanelUrl = () => {
+  const url = new URL(
+    configuredAdminPanelUrl || `${window.location.protocol}//${window.location.hostname}:5175`
+  );
+
+  // All local Vite apps use the same HTTPS certificate. Keep an older HTTP env
+  // value from sending the browser to a port that only accepts HTTPS.
+  if (url.hostname === 'localhost' && window.location.protocol === 'https:') {
+    url.protocol = 'https:';
+  }
+
+  return url.toString();
+};
 
 const navLinks = [
   { to: '/', label: 'Home' },
@@ -21,8 +35,8 @@ const navLinks = [
 const Navbar = () => {
   const navigate = useNavigate();
 
-  const { token, setToken, userData } = useContext(AppContext)
-  const { totalUnread } = useContext(CallContext)
+  const { token, setToken, userData, backendUrl } = useContext(AppContext)
+  const { totalUnread } = useContext(ChatContext)
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -51,31 +65,38 @@ const Navbar = () => {
   }
 
   const openAdminPanel = async () => {
+    const adminPanelUrl = getAdminPanelUrl()
     const adminTab = window.open('', '_blank')
     if (!adminTab) {
       window.location.assign(adminPanelUrl)
       return
     }
 
+    const showAdminPanel = () => {
+      adminTab.location.replace(adminPanelUrl)
+      adminTab.focus()
+    }
+
     adminTab.document.title = 'Starting Admin Panel'
     adminTab.document.body.innerHTML = '<div style="font-family:system-ui;padding:40px">Admin Panel start ho raha hai...</div>'
+    adminTab.focus()
 
     try {
-      const startResponse = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000'}/api/dev/start-admin`, {
+      const startResponse = await fetch(`${backendUrl}/api/dev/start-admin`, {
         method: 'POST'
       })
 
       if (startResponse.status === 403) {
-        adminTab.location.replace(adminPanelUrl)
+        showAdminPanel()
         return
       }
       if (!startResponse.ok) throw new Error('Admin server start request failed')
 
       for (let attempt = 0; attempt < 40; attempt += 1) {
-        const statusResponse = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000'}/api/dev/admin-status`)
+        const statusResponse = await fetch(`${backendUrl}/api/dev/admin-status`)
         const status = await statusResponse.json()
         if (status.ready) {
-          adminTab.location.replace(adminPanelUrl)
+          showAdminPanel()
           return
         }
         await new Promise(resolve => window.setTimeout(resolve, 500))
@@ -96,7 +117,7 @@ const Navbar = () => {
             <span className='grid h-10 w-10 place-items-center rounded-2xl bg-white ring-1 ring-ink/8 card-shadow'>
               <img className='w-7' src={assets.logo} alt="" />
             </span>
-            <span className='font-display text-xl sm:text-2xl text-primary-dark tracking-tight'>Prescripto</span>
+            <span className='font-display text-xl sm:text-2xl text-primary-dark tracking-tight'>CarePulse</span>
           </div>
 
           <ul className='hidden md:flex items-center gap-2 lg:gap-3 xl:gap-4 text-sm font-semibold text-ink/72'>
@@ -148,7 +169,6 @@ const Navbar = () => {
                           <p onClick={() => navigate('/my-profile')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-violet-50 cursor-pointer'><span className='grid h-8 w-8 place-items-center rounded-xl bg-violet-500 text-white shadow-sm'><FiUser /></span> My Profile</p>
                           <p onClick={() => navigate('/my-appointments')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-amber-50 cursor-pointer'><span className='grid h-8 w-8 place-items-center rounded-xl bg-amber-500 text-white shadow-sm'><FiCalendar /></span> My Appointments</p>
                           <p onClick={() => navigate('/chat')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><span className='relative grid h-8 w-8 place-items-center rounded-xl bg-[#25D366] text-white shadow-sm'><FiMessageCircle />{!!totalUnread && <span className='absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white'>{totalUnread > 99 ? '99+' : totalUnread}</span>}</span> Messages</p>
-                          <p onClick={() => navigate('/meet')} className='flex items-center gap-3 px-5 py-2.5 hover:bg-bg-tint cursor-pointer'><span className='relative grid h-8 w-8 place-items-center overflow-hidden rounded-xl bg-[#1a73e8] text-white shadow-sm'><FiVideo className='relative z-10'/><span className='absolute bottom-0 left-0 h-2 w-1/2 bg-[#34a853]'/><span className='absolute bottom-0 right-0 h-2 w-1/2 bg-[#fbbc04]'/><span className='absolute right-0 top-0 h-2 w-2 bg-[#ea4335]'/></span> Meet</p>
                         </div>
                         <div className='border-t border-ink/10 py-1.5'>
                           <p onClick={logout} className='flex items-center gap-3 px-5 py-2.5 hover:bg-red-50 text-red-500 cursor-pointer'><span className='grid h-8 w-8 place-items-center rounded-xl bg-red-500 text-white shadow-sm'><FiLogOut /></span> Sign out</p>
@@ -192,7 +212,7 @@ const Navbar = () => {
             className='fixed md:hidden inset-0 z-50 bg-white'
           >
             <div className='flex items-center justify-between px-6 py-6 border-b border-ink/10'>
-              <span className='font-display text-xl text-primary-dark'>Prescripto</span>
+              <span className='font-display text-xl text-primary-dark'>CarePulse</span>
               <button onClick={() => setShowMenu(false)} className='text-2xl text-ink'><HiX /></button>
             </div>
             <ul className='flex flex-col gap-1 mt-4 px-6 text-lg font-medium'>
@@ -219,7 +239,6 @@ const Navbar = () => {
                   <FiMessageCircle /> Messages
                 </NavLink>
               )}
-              {token && <NavLink onClick={() => setShowMenu(false)} to='/meet' className='flex items-center justify-center gap-2 rounded-xl bg-bg-tint px-4 py-3 text-primary font-semibold'><FiVideo /> Meet</NavLink>}
               {!token && (
                 <div className='mt-4 grid grid-cols-2 gap-3'>
                   <button

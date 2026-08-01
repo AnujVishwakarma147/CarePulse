@@ -1,8 +1,8 @@
 import { useContext, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { FiCalendar, FiCheck, FiX } from 'react-icons/fi'
-import { DoctorContext } from '../../context/DoctorContext'
-import { AppContext } from '../../context/AppContext'
+import { DoctorContext } from '../../context/DoctorContextValue'
+import { AppContext } from '../../context/AppContextValue'
 import Avatar from '../../components/Avatar'
 
 const DoctorAppointments = () => {
@@ -13,7 +13,7 @@ const DoctorAppointments = () => {
 
   useEffect(() => {
     if (dToken) getAppointments()
-  }, [dToken])
+  }, [dToken, getAppointments])
 
   const status = (item) => {
     if (item.cancelled) return <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>Cancelled</span>

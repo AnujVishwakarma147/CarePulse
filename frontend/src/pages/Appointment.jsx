@@ -1,6 +1,6 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AppContext } from '../context/AppContext'
+import { AppContext } from '../context/AppContextValue'
 import { toast } from 'react-toastify'
 import RelatedDoctors from '../components/RelatedDoctors'
 import axios from 'axios'
@@ -21,14 +21,14 @@ const Appointment = () => {
   const [slotTime, setSlotTime] = useState('')
   const [isBooking, setIsBooking] = useState(false)
 
-  const fetchDocInfo = async () => {
+  const fetchDocInfo = useCallback(() => {
     const docInfo = doctors.find(doc => doc._id === docId)
     setDocInfo(docInfo)
-  }
+  }, [doctors, docId])
 
-  const getAvailableSlots = async () => {
-    setDocSlots([])
+  const getAvailableSlots = useCallback(() => {
     let today = new Date()
+    const availableDays = []
 
     for (let i = 0; i < 7; i++) {
       let currentDate = new Date(today)
@@ -62,9 +62,15 @@ const Appointment = () => {
 
         currentDate.setMinutes(currentDate.getMinutes() + 30)
       }
-      setDocSlots(prev => ([...prev, timeSlots]))
+      if (timeSlots.length > 0) {
+        availableDays.push(timeSlots)
+      }
     }
-  }
+
+    setDocSlots(availableDays)
+    setSlotIndex(0)
+    setSlotTime('')
+  }, [docInfo])
 
   const bookAppointment = async () => {
     if (!token) {
@@ -96,7 +102,6 @@ const Appointment = () => {
       }
 
     } catch (error) {
-      console.log(error)
       toast.error(error.message)
     } finally {
       setIsBooking(false)
@@ -105,13 +110,13 @@ const Appointment = () => {
 
   useEffect(() => {
     fetchDocInfo()
-  }, [doctors, docId])
+  }, [fetchDocInfo])
 
   useEffect(() => {
     if (docInfo) {
       getAvailableSlots()
     }
-  }, [docInfo])
+  }, [docInfo, getAvailableSlots])
 
   const selectedSlot = docSlots[slotIndex]?.find(item => item.time === slotTime)
 
