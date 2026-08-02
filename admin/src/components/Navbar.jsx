@@ -6,18 +6,22 @@ import { FiLogOut, FiShield, FiUser } from 'react-icons/fi'
 import { FaStethoscope } from 'react-icons/fa'
 import { motion } from 'motion/react'
 import Avatar from './Avatar'
+import axios from 'axios'
 
 export const Navbar = () => {
 
-  const { aToken, setAToken } = useContext(AdminContext)
-  const { dToken, setDToken, profileData, getProfileData } = useContext(DoctorContext)
+  const { aToken, setAToken, backendUrl: adminBackendUrl } = useContext(AdminContext)
+  const { dToken, setDToken, profileData, getProfileData, backendUrl: doctorBackendUrl } = useContext(DoctorContext)
   const navigate = useNavigate()
 
   useEffect(() => {
     if (dToken && !profileData) getProfileData()
   }, [dToken, getProfileData, profileData])
 
-  const logout = () => {
+  const logout = async () => {
+    const role = aToken ? 'admin' : 'doctor'
+    const backendUrl = adminBackendUrl || doctorBackendUrl
+    await axios.post(`${backendUrl}/api/${role}/logout`).catch(() => {})
     navigate(aToken ? '/admin-login' : '/doctor-login')
     setAToken('')
     setDToken('')

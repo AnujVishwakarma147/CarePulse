@@ -7,6 +7,7 @@ import Navbar from './components/Navbar'
 import ScrollToTop from './components/ScrollToTop'
 import DelayedLoader from './components/DelayedLoader'
 import { AppContext } from './context/AppContextValue'
+import ProtectedRoute from './components/ProtectedRoute'
 
 const Home = lazy(() => import('./pages/Home'))
 const Doctors = lazy(() => import('./pages/Doctors'))
@@ -39,10 +40,10 @@ const App = () => {
           <Route path='/about' element={<About/>}/>
           <Route path='/contact' element={<Contact/>}/>
           <Route path='/privacy-policy' element={<PrivacyPolicy/>}/>
-          <Route path='/my-profile' element={<MyProfile/>}/>
-          <Route path='/my-appointments' element={<MyAppointments/>}/>
+          <Route path='/my-profile' element={<ProtectedRoute><MyProfile/></ProtectedRoute>}/>
+          <Route path='/my-appointments' element={<ProtectedRoute><MyAppointments/></ProtectedRoute>}/>
           <Route path='/appointment/:docId' element={<Appointment/>}/>
-          <Route path='/chat' element={<Chat/>}/>
+          <Route path='/chat' element={<ProtectedRoute><Chat/></ProtectedRoute>}/>
         </Routes>
       </Suspense>
 

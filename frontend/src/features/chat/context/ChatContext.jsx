@@ -16,7 +16,7 @@ export default function ChatContextProvider({ children }) {
 
   useEffect(() => {
     if (!token) { setSocket(null); return undefined }
-    const connection = io(`${backendUrl}/chat`, { auth: { token, role: 'user' } })
+    const connection = io(`${backendUrl}/chat`, { auth: { role: 'user' }, withCredentials: true })
     setSocket(connection)
     const loadPresence = () => connection.emit('presence:list', {}, response => response.success && setPresence(response.presence))
     const updatePresence = item => setPresence(previous => ({ ...previous, [`${item.role}:${item.id}`]: { online: item.online, lastSeen: item.lastSeen } }))

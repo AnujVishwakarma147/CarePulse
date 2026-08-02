@@ -4,7 +4,7 @@ CarePulse is a full-stack healthcare appointment platform with separate patient,
 
 ## Highlights
 
-- Patient registration, login, Google OAuth, profile management, and password reset
+- Patient registration, login, one-time-code Google OAuth, profile management, and hardened password reset
 - Doctor discovery by speciality with real-time availability
 - Appointment booking, Razorpay payments, cancellations, and refunds
 - Cancellation, payment, and completion email notifications
@@ -18,7 +18,7 @@ CarePulse is a full-stack healthcare appointment platform with separate patient,
 - React 19, Vite, Tailwind CSS, Motion, Axios
 - Node.js, Express, MongoDB/Mongoose, Socket.IO
 - Razorpay, Cloudinary, Nodemailer, Passport Google OAuth
-- Local HTTPS for the patient app, staff panel, and API
+- HTTP for local development and proxy-managed TLS in production
 
 ## Project structure
 
@@ -26,12 +26,11 @@ CarePulse is a full-stack healthcare appointment platform with separate patient,
 frontend/   Patient-facing React application (port 5173)
 admin/      Admin and doctor React application (port 5175)
 Backend/    Express API and Socket.IO server (port 4000)
-scripts/    Local HTTPS setup helper
 ```
 
 ## Local setup
 
-Requirements: Node.js 20+, npm, MongoDB, and Windows PowerShell for the included certificate helper.
+Requirements: Node.js 20+, npm, and MongoDB.
 
 1. Install dependencies in each application:
 
@@ -44,15 +43,25 @@ Requirements: Node.js 20+, npm, MongoDB, and Windows PowerShell for the included
 
 2. Copy each `.env.example` to `.env` and replace the placeholder credentials.
 
-3. Create the local HTTPS certificate (replace the example IP with your LAN IPv4 address):
+3. Create the first database-backed admin:
 
    ```powershell
-   ./scripts/setup-local-https.ps1 -LanIp 192.168.1.10
+   cd Backend
+   npm run seed:admin
+   cd ..
    ```
 
-   Install `certificates/appointment-local.cer` in the current user's Trusted Root Certification Authorities store. Certificate files are intentionally excluded from Git.
+   Environment admin credentials are not accepted by login; they are read only by this seed command.
 
-4. Start the API and both web applications in separate terminals:
+4. If this database contains appointments from an older version, backfill the state/index fields once:
+
+   ```powershell
+   cd Backend
+   npm run migrate:appointments
+   cd ..
+   ```
+
+5. Start the API and both web applications in separate terminals:
 
    ```powershell
    cd Backend; npm start
@@ -60,17 +69,26 @@ Requirements: Node.js 20+, npm, MongoDB, and Windows PowerShell for the included
    cd admin; npm run dev
    ```
 
-5. Open:
+6. Open the URLs configured in the three environment files. With the provided defaults they are:
 
-   - Patient app: `https://localhost:5173`
-   - Admin login: `https://localhost:5175/admin-login`
-   - Doctor login: `https://localhost:5175/doctor-login`
-   - API health check: `https://localhost:4000`
+   - Patient app: `http://localhost:5173`
+   - Admin login: `http://localhost:5175/admin-login`
+   - Doctor login: `http://localhost:5175/doctor-login`
+   - API health check: `http://localhost:4000`
 
 ## Useful commands
 
-Run `npm run lint` or `npm run build` inside `frontend` and `admin`. Use `npm run seed:doctors` inside `Backend` to seed the bundled doctors; set `SEED_DOCTOR_PASSWORD` before using it outside local development.
+- Backend tests: `cd Backend; npm test`
+- Web checks: `npm run lint` and `npm run build` inside `frontend` and `admin`
+- Seed doctors: `cd Backend; npm run seed:doctors`
+
+GitHub Actions runs backend tests plus both web lint/build pipelines on pushes and pull requests.
+
+## Documentation
+
+- [Architecture and state machine](docs/ARCHITECTURE.md)
+- [API overview](docs/API.md)
 
 ## Security notes
 
-Never commit `.env` files, generated certificates, exported doctor credentials, or payment/email secrets. Use test-mode Razorpay credentials locally. The local development launcher is disabled automatically when `NODE_ENV=production`.
+Never commit `.env` files, exported credentials, or payment/email secrets. Use test-mode Razorpay credentials locally. JWTs are held in role-specific `HttpOnly` cookies, allowed origins are explicit, image uploads are decoded before use and temporary files are deleted, and production TLS should terminate at the hosting platform or reverse proxy.

@@ -27,7 +27,7 @@ const TopDoctors = () => {
         <div>
           <span className='font-mono text-xs uppercase tracking-widest text-primary'>Our network</span>
           <h1 className="mt-3 font-display text-3xl leading-tight md:text-4xl text-balance">Top doctors to book</h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted">A curated list of trusted doctors with fast availability and verified profiles.</p>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-muted">Browse platform-managed doctor profiles and current booking availability.</p>
         </div>
         <button onClick={() => { navigate('/doctors'); scrollTo(0, 0) }} className="group inline-flex w-fit items-center gap-2 rounded-full border border-ink/10 bg-white px-5 py-2.5 text-sm font-semibold text-ink shadow-sm transition-all duration-300 hover:border-primary/30 hover:text-primary hover:shadow-[0_18px_42px_-30px_rgba(11,43,38,0.45)]">
           View all doctors
@@ -60,8 +60,8 @@ const TopDoctors = () => {
                 {isAvailable ? 'Available' : 'Booked'}
               </div>
               <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-primary-dark backdrop-blur">
-                <FiStar className="fill-accent-light text-accent-light" />
-                4.9
+                <FiStar className="text-accent-light" />
+                Profile
               </div>
             </div>
             <div className="p-3.5">

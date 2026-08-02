@@ -36,7 +36,7 @@ const Doctors = () => {
   const [filterDoc, setFilterDoc] = useState([])
   const [showFilter, setShowFilter] = useState(false)
   const navigate = useNavigate()
-  const { doctors } = useContext(AppContext)
+  const { doctors, doctorsError, getDoctorsData } = useContext(AppContext)
 
   const applyFilter = useCallback(() => {
     if (speciality) {
@@ -115,6 +115,8 @@ const Doctors = () => {
             </motion.div>
             )
           })}
+          {doctorsError && <div className='col-span-full rounded-2xl border border-red-200 bg-red-50 p-8 text-center text-red-700'><p>{doctorsError}</p><button type='button' onClick={getDoctorsData} className='mt-4 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white'>Retry</button></div>}
+          {!doctorsError && !filterDoc.length && <p className='col-span-full rounded-2xl border border-dashed border-ink/15 p-8 text-center text-muted'>No doctors found for this speciality.</p>}
         </motion.div>
       </div>
     </div>

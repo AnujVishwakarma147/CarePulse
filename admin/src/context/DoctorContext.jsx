@@ -5,7 +5,7 @@ import { DoctorContext } from './DoctorContextValue'
 
 const DoctorContextProvider = (props) => {
 
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:4000`
 
     const [dToken, setDToken] = useState(sessionStorage.getItem('dToken') || '')
     const [appointments,setAppointments] = useState([])

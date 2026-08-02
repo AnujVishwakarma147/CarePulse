@@ -77,7 +77,7 @@ const DoctorDashboard = () => {
                 <span className='px-3 py-1 bg-red-50 text-red-600 rounded-full text-xs font-semibold border border-red-100'>Cancelled</span>
               ) : item.isCompleted ? (
                 <span className='px-3 py-1 bg-green-50 text-green-600 rounded-full text-xs font-semibold border border-green-100'>Completed</span>
-              ) : item.status === 'Confirmed' ? (
+              ) : item.status === 'Confirmed' && item.payment ? (
                 <div className='flex gap-2 items-center'>
                   <button onClick={() => cancelAppointment(item._id)} className='w-10 h-10 rounded-full bg-red-50 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all' title="Cancel">
                     <FiX className='text-lg' />
@@ -87,7 +87,7 @@ const DoctorDashboard = () => {
                     <FiCheck className='text-lg' />
                   </button>
                 </div>
-              ) : (
+              ) : item.status === 'Pending' ? (
                 <div className='flex gap-2 items-center'>
                   <button onClick={() => cancelAppointment(item._id)} className='w-10 h-10 rounded-full bg-red-50 text-red-500 hover:bg-red-500 hover:text-white flex items-center justify-center transition-all' title="Cancel">
                     <FiX className='text-lg' />
@@ -97,7 +97,7 @@ const DoctorDashboard = () => {
                     {item.specialApprovalRequired ? 'Approve urgent' : 'Confirm'}
                   </button>
                 </div>
-              )}
+              ) : <span className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600'>Awaiting payment</span>}
             </div>
           ))}
         </div>

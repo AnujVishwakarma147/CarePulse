@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from 'axios'
 import { toast } from "react-toastify";
-import { doctors as localDoctors } from "../assets/assets";
 import { AppContext } from './AppContextValue'
 
 
 const AppContextProvider= (props) => {
     const currencySymbol = '₹'
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:4000`
     // Do not render fallback doctor data before the API has returned. The local
     // records do not always contain `available`, which caused a false "Booked"
     // badge to flash on every reload.
     const [doctors,setDoctors] = useState([])
-    const [token, setToken] = useState(localStorage.getItem('token') ? localStorage.getItem('token') : false)
+    const [doctorsError, setDoctorsError] = useState('')
+    const [token, setToken] = useState(localStorage.getItem('userSession') === 'active' ? 'cookie' : false)
     const [userData,setUserData] = useState(false)
     const [pendingRequests, setPendingRequests] = useState(0)
     const [dataVersion, setDataVersion] = useState(0)
@@ -26,13 +26,16 @@ const AppContextProvider= (props) => {
             const {data} = await axios.get(backendUrl + '/api/doctor/list')
             if(data.success){
                 setDoctors(data.doctors)
+                setDoctorsError('')
             }else{
-                setDoctors(localDoctors.map(doctor => ({ ...doctor, available: doctor.available !== false })))
+                setDoctors([])
+                setDoctorsError(data.message || 'Unable to load doctors')
                 toast.error(data.message)
             }
             
         } catch {
-            setDoctors(localDoctors.map(doctor => ({ ...doctor, available: doctor.available !== false })))
+            setDoctors([])
+            setDoctorsError('Unable to load doctors. Check your connection and retry.')
         } finally {
             setPendingRequests(count => Math.max(0, count - 1))
         }
@@ -54,7 +57,7 @@ const AppContextProvider= (props) => {
             // A backend restart or temporary network outage must not sign the user
             // out. Only a verified 401 response invalidates the saved session.
             if (error.response?.status === 401) {
-                localStorage.removeItem('token')
+                localStorage.removeItem('userSession')
                 setToken(false)
                 setUserData(false)
                 toast.error(error.response?.data?.message || 'Session expired. Please login again.')
@@ -65,7 +68,7 @@ const AppContextProvider= (props) => {
     }, [backendUrl, token])
 
     const value= {
-        doctors,getDoctorsData,
+        doctors,getDoctorsData,doctorsError,
         currencySymbol,
         token,setToken,
         backendUrl,

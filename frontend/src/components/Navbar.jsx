@@ -7,19 +7,14 @@ import { HiMenu, HiX, HiChevronDown } from 'react-icons/hi';
 import { FiUser, FiCalendar, FiLogOut, FiLogIn, FiUserPlus, FiShield, FiMessageCircle } from 'react-icons/fi';
 import Avatar from './Avatar';
 import { ChatContext } from '../features/chat/context/ChatContextValue';
+import axios from 'axios'
 
 const configuredAdminPanelUrl = import.meta.env.VITE_ADMIN_PANEL_URL;
 
 const getAdminPanelUrl = () => {
   const url = new URL(
-    configuredAdminPanelUrl || `${window.location.protocol}//${window.location.hostname}:5175`
+    configuredAdminPanelUrl || `http://${window.location.hostname}:5175/admin-login`
   );
-
-  // All local Vite apps use the same HTTPS certificate. Keep an older HTTP env
-  // value from sending the browser to a port that only accepts HTTPS.
-  if (url.hostname === 'localhost' && window.location.protocol === 'https:') {
-    url.protocol = 'https:';
-  }
 
   return url.toString();
 };
@@ -58,54 +53,15 @@ const Navbar = () => {
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
-  const logout = () => {
+  const logout = async () => {
+    await axios.post(`${backendUrl}/api/user/logout`).catch(() => {})
     setToken(false)
-    localStorage.removeItem('token')
+    localStorage.removeItem('userSession')
     navigate('/login?mode=login')
   }
 
-  const openAdminPanel = async () => {
-    const adminPanelUrl = getAdminPanelUrl()
-    const adminTab = window.open('', '_blank')
-    if (!adminTab) {
-      window.location.assign(adminPanelUrl)
-      return
-    }
-
-    const showAdminPanel = () => {
-      adminTab.location.replace(adminPanelUrl)
-      adminTab.focus()
-    }
-
-    adminTab.document.title = 'Starting Admin Panel'
-    adminTab.document.body.innerHTML = '<div style="font-family:system-ui;padding:40px">Admin Panel start ho raha hai...</div>'
-    adminTab.focus()
-
-    try {
-      const startResponse = await fetch(`${backendUrl}/api/dev/start-admin`, {
-        method: 'POST'
-      })
-
-      if (startResponse.status === 403) {
-        showAdminPanel()
-        return
-      }
-      if (!startResponse.ok) throw new Error('Admin server start request failed')
-
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        const statusResponse = await fetch(`${backendUrl}/api/dev/admin-status`)
-        const status = await statusResponse.json()
-        if (status.ready) {
-          showAdminPanel()
-          return
-        }
-        await new Promise(resolve => window.setTimeout(resolve, 500))
-      }
-
-      throw new Error('Admin server start hone mein zyada samay lag raha hai')
-    } catch (error) {
-      adminTab.document.body.innerHTML = `<div style="font-family:system-ui;padding:40px"><h2>Admin Panel start nahi hua</h2><p>${error.message}</p><p>Backend server port 4000 par running hona chahiye.</p></div>`
-    }
+  const openAdminPanel = () => {
+    window.open(getAdminPanelUrl(), '_blank', 'noopener,noreferrer')
   }
 
   return (

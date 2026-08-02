@@ -96,8 +96,8 @@ const Login = () => {
         if (data.success) {
           sessionStorage.removeItem('dToken')
           setDToken('')
-          sessionStorage.setItem('aToken', data.token)
-          setAToken(data.token);
+          sessionStorage.setItem('aToken', 'active')
+          setAToken('active');
           navigate('/admin-dashboard', { replace: true })
         } else {
           toast.error(data.message)
@@ -107,8 +107,8 @@ const Login = () => {
         if (data.success) {
           sessionStorage.removeItem('aToken')
           setAToken('')
-          sessionStorage.setItem('dToken', data.token)
-          setDToken(data.token);
+          sessionStorage.setItem('dToken', 'active')
+          setDToken('active');
           navigate('/doctor-dashboard', { replace: true })
         } else {
           toast.error(data.message)

@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from "react";
+import React, { useState, useContext, useEffect, useRef } from "react";
 import { AppContext } from "../context/AppContextValue";
 import axios from 'axios';
 import { toast } from 'react-toastify';
@@ -11,8 +11,8 @@ import { FcGoogle } from 'react-icons/fc';
 const highlights = [
   {
     icon: HiBadgeCheck,
-    title: 'Verified specialists',
-    desc: 'Every doctor on CarePulse is licensed and background-checked before joining the network.'
+    title: 'Managed specialists',
+    desc: 'Doctor profiles are created and managed through role-protected admin access.'
   },
   {
     icon: FiClock,
@@ -22,7 +22,7 @@ const highlights = [
   {
     icon: FiShield,
     title: 'Your data, protected',
-    desc: 'Health records and appointment history stay private and encrypted end to end.'
+    desc: 'Passwords are hashed and account data is protected by authenticated API access.'
   },
   {
     icon: FiCalendar,
@@ -37,6 +37,7 @@ const Login = () => {
   const { backendUrl, setToken } = useContext(AppContext);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const googleCallbackHandledRef = useRef(false);
 
   // 'Sign Up' | 'Login' | 'Forgot' | 'Reset'
   const [state, setState] = useState(searchParams.get('mode') === 'login' ? 'Login' : 'Sign Up');
@@ -71,22 +72,38 @@ const Login = () => {
     }
   }, [searchParams]);
 
-  // Handle the redirect back from Google OAuth: /login?token=... or /login?error=...
+  // Exchange the short-lived, one-time Google callback code for a session token.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const googleToken = params.get('token');
+    const googleCode = params.get('code');
     const googleError = params.get('error');
 
-    if (googleToken) {
-      localStorage.setItem('token', googleToken);
-      setToken(googleToken);
-      toast.success('Logged in with Google');
-      navigate('/', { replace: true });
+    if (googleCode) {
+      if (googleCallbackHandledRef.current) return;
+      googleCallbackHandledRef.current = true;
+
+      // Remove the one-time code immediately so StrictMode or a rerender
+      // cannot submit the same exchange request again.
+      navigate('/login?mode=login', { replace: true });
+
+      axios.post(`${backendUrl}/api/auth/google/exchange`, { code: googleCode })
+        .then(({ data }) => {
+          if (!data.success) throw new Error(data.message)
+          localStorage.setItem('userSession', 'active')
+          setToken('cookie')
+          toast.success('Logged in with Google')
+          navigate('/', { replace: true })
+        })
+        .catch(error => {
+          toast.error(error.response?.data?.message || error.message || 'Google login failed')
+        })
     } else if (googleError) {
+      if (googleCallbackHandledRef.current) return;
+      googleCallbackHandledRef.current = true;
       toast.error('Google login failed. Please try again.');
       navigate('/login?mode=login', { replace: true });
     }
-  }, [navigate, setToken]);
+  }, [backendUrl, navigate, setToken]);
 
   const setAuthMode = (mode) => {
     setState(mode);
@@ -106,8 +123,8 @@ const Login = () => {
       if (state === 'Sign Up') {
         const { data } = await axios.post(`${backendUrl}/api/user/register`, { name, password, email });
         if (data.success) {
-          localStorage.setItem('token', data.token);
-          setToken(data.token);
+          localStorage.setItem('userSession', 'active');
+          setToken('cookie');
           toast.success("Account created!");
           navigate('/');
         } else {
@@ -117,8 +134,8 @@ const Login = () => {
       } else if (state === 'Login') {
         const { data } = await axios.post(`${backendUrl}/api/user/login`, { password, email });
         if (data.success) {
-          localStorage.setItem('token', data.token);
-          setToken(data.token);
+          localStorage.setItem('userSession', 'active');
+          setToken('cookie');
           toast.success("Logged in successfully");
           navigate('/');
         } else {
@@ -130,7 +147,7 @@ const Login = () => {
           setLoading(false);
           return
         }
-        const { data } = await axios.post(`${backendUrl}/api/user/forgot-password`, { email });
+        const { data } = await axios.post(`${backendUrl}/api/password-reset/user/request`, { email });
         if (data.success) {
           toast.success("OTP sent to your email — valid for 10 minutes");
           setResetEmail(email);
@@ -149,7 +166,7 @@ const Login = () => {
 
         if (!resetToken) {
           // Step 1 of Reset: verify the OTP first to get a reset token
-          const { data } = await axios.post(`${backendUrl}/api/user/verify-otp/${resetEmail}`, { otp });
+          const { data } = await axios.post(`${backendUrl}/api/password-reset/user/verify`, { email: resetEmail, otp });
           if (data.success) {
             setResetToken(data.resetToken);
             toast.success("OTP verified — now set your new password");
@@ -159,9 +176,8 @@ const Login = () => {
         } else {
           // Step 2 of Reset: actually change the password
           const { data } = await axios.post(
-            `${backendUrl}/api/user/change-password/${resetEmail}`,
-            { newPassword, confirmPassword },
-            { headers: { resettoken: resetToken } }
+            `${backendUrl}/api/password-reset/user/reset`,
+            { email: resetEmail, newPassword, confirmPassword, resetToken }
           );
           if (data.success) {
             toast.success("Password changed — please log in");

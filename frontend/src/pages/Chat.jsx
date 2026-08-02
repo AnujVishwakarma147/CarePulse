@@ -36,18 +36,21 @@ const Chat = () => {
       if (response.success) setContacts(response.contacts)
       else setError(response.message)
     })
-    socket.on('connect', loadContacts)
-    if (socket.connected) loadContacts()
-    socket.on('connect_error', err => setError(err.message))
-    socket.on('chat:message', message => {
+    const handleConnectError = err => setError(err.message)
+    const handleMessage = message => {
+      loadContacts()
       if (String(message.conversationId) === String(conversationRef.current)) {
         setMessages(previous => previous.some(item => item._id === message._id) ? previous : [...previous, message])
       }
-    })
+    }
+    socket.on('connect', loadContacts)
+    if (socket.connected) loadContacts()
+    socket.on('connect_error', handleConnectError)
+    socket.on('chat:message', handleMessage)
     return () => {
       socket.off('connect', loadContacts)
-      socket.off('connect_error')
-      socket.off('chat:message')
+      socket.off('connect_error', handleConnectError)
+      socket.off('chat:message', handleMessage)
       socketRef.current = null
     }
   }, [backendUrl, socket, token])
@@ -112,7 +115,7 @@ const Chat = () => {
 
       <section className={`${selected ? 'flex' : 'hidden md:flex'} min-h-0 flex-col bg-[#fbfdfc]`}>
         {selected ? <>
-          <header className='flex items-center gap-2 border-b border-ink/8 bg-white/90 p-3 backdrop-blur sm:gap-3 sm:p-4'><button onClick={() => { setSelected(null); selectedRef.current = null }} className='grid h-9 w-9 place-items-center rounded-full hover:bg-bg-tint md:hidden' aria-label='Back'><FiArrowLeft /></button><span className='relative'><Avatar name={selected.name} image={selected.image} size='h-11 w-11' /><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${presence[`${selected.role}:${selected.id}`]?.online ? 'bg-emerald-500' : 'bg-slate-300'}`}/></span><div className='min-w-0 flex-1'><p className='truncate font-semibold'>{selected.name}</p><p className={`truncate text-xs ${presence[`${selected.role}:${selected.id}`]?.online ? 'text-emerald-600' : 'text-muted'}`}>{presenceText(presence[`${selected.role}:${selected.id}`])}</p></div><span className='rounded-full bg-bg-tint px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-primary'>Secure chat</span></header>
+          <header className='flex items-center gap-2 border-b border-ink/8 bg-white/90 p-3 backdrop-blur sm:gap-3 sm:p-4'><button onClick={() => { setSelected(null); selectedRef.current = null }} className='grid h-9 w-9 place-items-center rounded-full hover:bg-bg-tint md:hidden' aria-label='Back'><FiArrowLeft /></button><span className='relative'><Avatar name={selected.name} image={selected.image} size='h-11 w-11' /><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${presence[`${selected.role}:${selected.id}`]?.online ? 'bg-emerald-500' : 'bg-slate-300'}`}/></span><div className='min-w-0 flex-1'><p className='truncate font-semibold'>{selected.name}</p><p className={`truncate text-xs ${presence[`${selected.role}:${selected.id}`]?.online ? 'text-emerald-600' : 'text-muted'}`}>{presenceText(presence[`${selected.role}:${selected.id}`])}</p></div><span className='rounded-full bg-bg-tint px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-primary'>Authenticated chat</span></header>
           <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[linear-gradient(rgba(243,247,246,.92),rgba(243,247,246,.92)),radial-gradient(circle_at_center,#146c6414_1px,transparent_1px)] bg-[size:auto,18px_18px] p-5">
             {messages.map(message => {
               const mine = message.senderRole === 'user' && message.senderId === userData?._id
@@ -121,7 +124,7 @@ const Chat = () => {
           </div>
           {error && <p className='px-4 pt-2 text-xs text-red-500'>{error}</p>}
           <form onSubmit={sendMessage} className='relative flex gap-2 border-t border-ink/10 p-3 sm:gap-3 sm:p-4'><button type='button' onClick={() => setShowEmoji(value => !value)} className='grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-primary hover:bg-bg-tint' aria-label='Emoji'><FiSmile /></button>{showEmoji && <div className='absolute bottom-16 left-3 z-10 grid grid-cols-7 gap-1 rounded-2xl border border-ink/10 bg-white p-3 shadow-xl'>{emojis.map(emoji => <button type='button' key={emoji} onClick={() => { setText(value => value + emoji); setShowEmoji(false) }} className='grid h-9 w-9 place-items-center rounded-lg text-xl hover:bg-bg-tint'>{emoji}</button>)}</div>}<input value={text} onPointerDown={() => primeChatSounds(backendUrl)} onFocus={() => primeChatSounds(backendUrl)} onKeyDown={event => isTypingKey(event) && playTypingSound(backendUrl)} onChange={event => setText(event.target.value)} maxLength={2000} placeholder='Type a message…' className='min-w-0 flex-1 rounded-full border border-ink/10 px-4 py-2.5 outline-none focus:border-primary' /><button className='grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-white' aria-label='Send'><FiSend /></button></form>
-        </> : <div className='relative grid flex-1 place-items-center overflow-hidden text-center'><div className='absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(20,108,100,.10),transparent_36%)]'/><div className='relative max-w-md px-8'><div className='relative mx-auto grid h-24 w-24 place-items-center rounded-[2rem] bg-white text-3xl text-primary shadow-[0_20px_60px_-25px_rgba(8,52,46,.45)] ring-1 ring-primary/10'><FiMessageCircle/><span className='absolute -right-1 -top-1 h-5 w-5 rounded-full border-4 border-[#fbfdfc] bg-accent'/></div><p className='mt-7 font-mono text-[10px] uppercase tracking-[.24em] text-primary'>Private consultation</p><h2 className='mt-2 font-display text-3xl text-ink'>Your care, one message away</h2><p className='mt-3 leading-relaxed text-muted'>Choose a doctor from the left to continue your secure conversation.</p><div className='mt-6 inline-flex items-center gap-2 rounded-full border border-ink/8 bg-white/80 px-4 py-2 text-xs text-muted shadow-sm'><FiLock className='text-primary'/> End-to-end private experience</div></div></div>}
+        </> : <div className='relative grid flex-1 place-items-center overflow-hidden text-center'><div className='absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(20,108,100,.10),transparent_36%)]'/><div className='relative max-w-md px-8'><div className='relative mx-auto grid h-24 w-24 place-items-center rounded-[2rem] bg-white text-3xl text-primary shadow-[0_20px_60px_-25px_rgba(8,52,46,.45)] ring-1 ring-primary/10'><FiMessageCircle/><span className='absolute -right-1 -top-1 h-5 w-5 rounded-full border-4 border-[#fbfdfc] bg-accent'/></div><p className='mt-7 font-mono text-[10px] uppercase tracking-[.24em] text-primary'>Private consultation</p><h2 className='mt-2 font-display text-3xl text-ink'>Your care, one message away</h2><p className='mt-3 leading-relaxed text-muted'>Choose a doctor from the left to continue your authenticated conversation.</p><div className='mt-6 inline-flex items-center gap-2 rounded-full border border-ink/8 bg-white/80 px-4 py-2 text-xs text-muted shadow-sm'><FiLock className='text-primary'/> Authenticated appointment access</div></div></div>}
       </section>
     </div>
   )

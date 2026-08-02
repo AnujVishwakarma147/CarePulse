@@ -11,7 +11,7 @@ const AdminContextProvider = (props) => {
   const [appointments, setAppointments] = useState([]);
   const [dashData, setDashData] = useState(false);
 
-  const backendUrl = import.meta.env.VITE_BACKEND_URL || `${window.location.protocol}//${window.location.hostname}:4000`;
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:4000`;
 
   useEffect(() => {
     localStorage.removeItem("aToken");

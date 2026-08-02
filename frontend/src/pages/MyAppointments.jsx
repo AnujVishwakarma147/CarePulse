@@ -111,7 +111,10 @@ const MyAppointment = () => {
 
       const {data} = await axios.post(backendUrl+'/api/user/payment-razorpay',{appointmentId},{headers:{token}})
 
-      if(data.success){
+      if(data.success && data.alreadyPaid){
+        toast.info(data.message)
+        await getUserAppointments()
+      } else if(data.success){
         initPay(data.order)
       } else {
         toast.error(data.message)
@@ -154,7 +157,8 @@ const MyAppointment = () => {
               {item.cancelled && <span className='inline-flex items-center gap-1.5 text-sm font-semibold text-red-600'><FiXCircle/> Cancelled</span>}
               {!item.cancelled && item.isCompleted && <span className='inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600'><FiCheckCircle/> Completed</span>}
               {!item.cancelled && !item.isCompleted && item.payment && <span className='inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600'><FiCheckCircle/> Payment received</span>}
-              {!item.cancelled && !item.isCompleted && !item.payment && <button onClick={()=>appointmentRazorpay(item._id)} className='inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark'><FiCreditCard/> Pay online</button>}
+               {!item.cancelled && !item.isCompleted && !item.payment && item.status === 'Awaiting Payment' && <button onClick={()=>appointmentRazorpay(item._id)} className='inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark'><FiCreditCard/> Pay online</button>}
+               {!item.cancelled && !item.isCompleted && !item.payment && item.status === 'Pending' && <span className='text-sm font-semibold text-amber-600'>Awaiting doctor approval</span>}
               {!item.cancelled && !item.isCompleted && <button onClick={()=>cancelAppointment(item._id)} className='rounded-lg px-2 py-1.5 text-sm font-semibold text-red-600 transition hover:bg-red-50'>Cancel appointment</button>}
             </div>
           </div>

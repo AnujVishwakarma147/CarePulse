@@ -19,7 +19,7 @@ const features = [
   {
     icon: FiCompass,
     title: 'Guided choice',
-    desc: 'Clear specialties, verified profiles, and useful details help patients choose with confidence.'
+    desc: 'Clear specialties, platform-managed profiles, and useful details help patients choose with confidence.'
   },
   {
     icon: FiTarget,

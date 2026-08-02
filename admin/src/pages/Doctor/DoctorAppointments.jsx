@@ -18,7 +18,8 @@ const DoctorAppointments = () => {
   const status = (item) => {
     if (item.cancelled) return <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>Cancelled</span>
     if (item.isCompleted) return <span className='rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-600'>Completed</span>
-    if (item.status === 'Confirmed') return <span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600'>{item.payment ? 'Paid' : 'Confirmed'}</span>
+    if (item.status === 'Confirmed') return <span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600'>Paid &amp; confirmed</span>
+    if (item.status === 'Awaiting Payment') return <span className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600'>Awaiting payment</span>
     if (item.specialApprovalRequired) return <span className='rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-600'>Special approval</span>
     return <span className='rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600'>Pending</span>
   }
@@ -68,11 +69,11 @@ const DoctorAppointments = () => {
                 {!item.cancelled && !item.isCompleted && (
                   <div className='flex items-center justify-end gap-2 border-t border-ink/5 bg-bg-tint/30 px-5 py-3.5'>
                     <button onClick={() => cancelAppointment(item._id)} className='inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-red-500 hover:bg-red-50'><FiX /> Cancel</button>
-                    {item.status !== 'Confirmed' ? (
+                    {item.status === 'Pending' ? (
                       <button onClick={() => confirmAppointment(item._id)} className='rounded-full bg-primary px-5 py-2 text-xs font-semibold text-white hover:bg-primary-dark'>{item.specialApprovalRequired ? 'Approve urgent request' : 'Confirm appointment'}</button>
-                    ) : (
+                    ) : item.status === 'Confirmed' && item.payment ? (
                       <button onClick={() => completeAppointment(item._id)} className='inline-flex items-center gap-1.5 rounded-full bg-green-500 px-5 py-2 text-xs font-semibold text-white hover:bg-green-600'><FiCheck /> Mark complete</button>
-                    )}
+                    ) : <span className='text-xs font-semibold text-amber-600'>Waiting for patient payment</span>}
                   </div>
                 )}
               </motion.div>
