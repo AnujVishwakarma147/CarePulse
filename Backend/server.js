@@ -204,6 +204,6 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
 })
 
-app.listen(port, () =>
+httpServer.listen(port, () =>
     console.log(`Server is running ...`)
 )
