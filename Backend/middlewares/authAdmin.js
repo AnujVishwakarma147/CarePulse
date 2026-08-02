@@ -1,27 +1,35 @@
 import jwt from "jsonwebtoken"
+import adminModel from '../models/adminModel.js'
+import { getTokenSubject, hasCurrentTokenVersion } from '../services/authToken.js'
+import { getRequestToken } from '../services/sessionCookie.js'
 
 // admin authentication middleware
 
 const authAdmin = async (req,res,next)=>{
     try {
 
-        const {atoken} = req.headers;
+        const atoken = getRequestToken(req, 'admin', 'atoken');
         if(!atoken){
-            return res.json({success:false,message:'Not Authorized Login Again'})
+            return res.status(401).json({success:false,message:'Not Authorized Login Again'})
         }
         const token_decode = jwt.verify(atoken, process.env.JWT_SECRET)
 
-        const expectedEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
-
-        if(token_decode.role !== 'admin' || token_decode.email !== expectedEmail){
-            return res.json({success:false,message:'Not Authorized Login Again'})
+        if(token_decode.role !== 'admin'){
+            return res.status(403).json({success:false,message:'Admin access required'})
         }
+
+        const admin = await adminModel.findById(getTokenSubject(token_decode)).select('_id email tokenVersion')
+        if (!admin || !hasCurrentTokenVersion(token_decode, admin)) {
+            return res.status(401).json({ success: false, message: 'Session is no longer valid. Please login again.' })
+        }
+        req.adminId = admin._id.toString()
 
         next()
         
     } catch (error) {
         console.log(error)
-        res.json({success: false, message:error.message})
+        const message = error.name === 'TokenExpiredError' ? 'Session expired. Please login again.' : 'Invalid session. Please login again.'
+        res.status(401).json({success: false, message})
     }
 }
 

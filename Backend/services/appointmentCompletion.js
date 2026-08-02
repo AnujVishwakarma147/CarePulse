@@ -68,6 +68,7 @@ export const completeExpiredAppointments = async () => {
             appointment.isCompleted = true
             appointment.status = 'Completed'
             appointment.completedAt = now
+            appointment.activeSlotKey = null
             await appointment.save()
             broadcastDataChange({ path: '/cron/appointment-completed', appointmentId: appointment._id })
         }

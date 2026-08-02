@@ -30,7 +30,6 @@ passport.use(new GoogleStrategy({
 
         if (existingByEmail) {
           existingByEmail.googleId = profile.id
-          existingByEmail.isVerified = true
           existingByEmail.isLoggedIn = true
           if (googlePhoto) existingByEmail.image = googlePhoto
           await existingByEmail.save()
@@ -42,8 +41,7 @@ passport.use(new GoogleStrategy({
             name: profile.displayName,
             email: googleEmail,
             image: googlePhoto,
-            isLoggedIn: true,
-            isVerified: true
+            isLoggedIn: true
           })
         }
       }

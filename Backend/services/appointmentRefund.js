@@ -43,7 +43,7 @@ const getCapturedPayment = async (appointment, order) => {
     return payments.items?.find(payment => ['captured', 'refunded'].includes(payment.status)) || null
 }
 
-export const refundAppointmentPayment = async (appointment) => {
+export const refundAppointmentPayment = async (appointment, cancelledBy = appointment.cancelledBy || 'system') => {
     if (!appointment.payment) return { status: 'not_required', amount: 0 }
 
     const order = await getPaidOrder(appointment)
@@ -74,7 +74,7 @@ export const refundAppointmentPayment = async (appointment) => {
         receipt: `refund_${appointment._id}`,
         notes: {
             appointmentId: appointment._id.toString(),
-            cancelledBy: 'doctor'
+            cancelledBy
         }
     })
 
@@ -97,7 +97,7 @@ export const refundAppointmentPayment = async (appointment) => {
     }
 }
 
-export const notifyDoctorCancellation = async (appointment, refundResult) => {
+export const notifyAppointmentCancellation = async (appointment, refundResult, cancelledBy = appointment.cancelledBy || 'CarePulse') => {
     if (appointment.cancellationEmailSent) return true
     if (!appointment.userData?.email) return false
 
@@ -112,8 +112,8 @@ export const notifyDoctorCancellation = async (appointment, refundResult) => {
     await transporter.sendMail({
         from: process.env.MAIL_USER,
         to: appointment.userData.email,
-        subject: 'Appointment Cancelled by Doctor - CarePulse',
-        text: `Hello ${appointment.userData.name},\n\nYour appointment with ${appointment.docData.name} scheduled for ${appointment.slotDate} at ${appointment.slotTime} has been cancelled by the doctor.\n\n${refundMessage}\n\nWe are sorry for the inconvenience.\n\nCarePulse`
+        subject: 'Appointment Cancelled - CarePulse',
+        text: `Hello ${appointment.userData.name},\n\nYour appointment with ${appointment.docData.name} scheduled for ${appointment.slotDate} at ${appointment.slotTime} has been cancelled by ${cancelledBy === 'user' ? 'you' : cancelledBy === 'doctor' ? 'the doctor' : 'CarePulse support'}.\n\n${refundMessage}\n\nCarePulse`
     })
 
     await appointmentModel.findByIdAndUpdate(appointment._id, { cancellationEmailSent: true })

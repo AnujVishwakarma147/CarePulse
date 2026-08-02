@@ -12,7 +12,8 @@ const storage = multer.diskStorage({
 // Only allow image uploads
 const fileFilter = (req, file, callback) => {
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
-    if (allowedTypes.includes(file.mimetype)) {
+    const allowedExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp'])
+    if (allowedTypes.includes(file.mimetype) && allowedExtensions.has(path.extname(file.originalname).toLowerCase())) {
         callback(null, true)
     } else {
         callback(new Error('Only JPEG, PNG, and WEBP images are allowed'))

@@ -1,6 +1,7 @@
 import appointmentModel from '../models/appointmentModel.js'
 import doctorModel from '../models/doctorModel.js'
 import userModel from '../models/userModel.js'
+import adminModel from '../models/adminModel.js'
 import conversationModel from './models/conversationModel.js'
 import messageModel from './models/messageModel.js'
 import { authenticateSocket } from './auth.js'
@@ -8,26 +9,43 @@ import { authenticateSocket } from './auth.js'
 const personalRoom = (role, id) => `chat:${role}:${id}`
 const lastSeen = new Map()
 const presenceKey = (role, id) => `${role}:${id}`
+const COMMUNICATION_BEFORE_MS = Number(process.env.COMMUNICATION_BEFORE_MINUTES || 15) * 60 * 1000
+const COMMUNICATION_AFTER_MS = Number(process.env.COMMUNICATION_AFTER_MINUTES || 60) * 60 * 1000
+
+const activeAppointmentExists = (userId, doctorId) => {
+    const now = Date.now()
+    return appointmentModel.exists({
+        userId,
+        docId: doctorId,
+        payment: true,
+        cancelled: false,
+        status: { $in: ['Confirmed', 'Completed'] },
+        scheduledAt: {
+            $gte: new Date(now - COMMUNICATION_AFTER_MS),
+            $lte: new Date(now + COMMUNICATION_BEFORE_MS)
+        }
+    })
+}
 
 const canTalk = async (actor, targetRole, targetId) => {
     if (actor.role === 'user' && targetRole === 'doctor') {
-        return appointmentModel.exists({ userId: actor.id, docId: targetId })
+        return activeAppointmentExists(actor.id, targetId)
     }
     if (actor.role === 'doctor' && targetRole === 'user') {
-        return appointmentModel.exists({ docId: actor.id, userId: targetId })
+        return activeAppointmentExists(targetId, actor.id)
     }
     return (actor.role === 'doctor' && targetRole === 'admin') ||
         (actor.role === 'admin' && targetRole === 'doctor')
 }
 
 const conversationDetails = (actor, targetRole, targetId) => {
-    if (actor.role === 'user') return { type: 'user-doctor', userId: actor.id, doctorId: targetId, adminEmail: null }
-    if (actor.role === 'doctor' && targetRole === 'user') return { type: 'user-doctor', userId: targetId, doctorId: actor.id, adminEmail: null }
+    if (actor.role === 'user') return { type: 'user-doctor', userId: actor.id, doctorId: targetId, adminId: null }
+    if (actor.role === 'doctor' && targetRole === 'user') return { type: 'user-doctor', userId: targetId, doctorId: actor.id, adminId: null }
     return {
         type: 'doctor-admin',
         userId: null,
         doctorId: actor.role === 'doctor' ? actor.id : targetId,
-        adminEmail: process.env.ADMIN_EMAIL?.trim().toLowerCase()
+        adminId: actor.role === 'admin' ? actor.id : targetId
     }
 }
 
@@ -37,22 +55,74 @@ const getOrCreateConversation = async (actor, targetRole, targetId) => {
     return conversationModel.findOneAndUpdate(details, { $setOnInsert: details }, { upsert: true, returnDocument: 'after' })
 }
 
-const getContacts = async (actor) => {
-    if (actor.role === 'user') {
-        const doctorIds = await appointmentModel.distinct('docId', { userId: actor.id })
-        const doctors = await doctorModel.find({ _id: { $in: doctorIds } }).select('name image speciality').lean()
-        return doctors.map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, image: item.image, subtitle: item.speciality }))
+const contactKeyForConversation = (actor, conversation) => {
+    if (actor.role === 'user' || actor.role === 'admin') return `doctor:${conversation.doctorId}`
+    return conversation.type === 'user-doctor'
+        ? `user:${conversation.userId}`
+        : `admin:${conversation.adminId}`
+}
+
+const sortContactsByLatestMessage = async (actor, contacts) => {
+    const conversationQuery = actor.role === 'user'
+        ? { type: 'user-doctor', userId: actor.id }
+        : actor.role === 'admin'
+            ? { type: 'doctor-admin', adminId: actor.id }
+            : { doctorId: actor.id }
+    const conversations = await conversationModel.find(conversationQuery)
+        .select('type userId doctorId adminId lastMessage lastMessageAt')
+        .lean()
+    const activity = new Map()
+
+    for (const conversation of conversations) {
+        if (!conversation.lastMessage) continue
+        const key = contactKeyForConversation(actor, conversation)
+        const lastMessageAt = Number(conversation.lastMessageAt) || 0
+        const current = activity.get(key)
+        if (!current || lastMessageAt > current.lastMessageAt) {
+            activity.set(key, { lastMessage: conversation.lastMessage, lastMessageAt })
+        }
     }
-    if (actor.role === 'doctor') {
-        const userIds = await appointmentModel.distinct('userId', { docId: actor.id })
+
+    return contacts
+        .map(contact => ({ ...contact, ...(activity.get(`${contact.role}:${contact.id}`) || {}) }))
+        .sort((left, right) =>
+            (right.lastMessageAt || 0) - (left.lastMessageAt || 0) ||
+            String(left.name).localeCompare(String(right.name))
+        )
+}
+
+const getContacts = async (actor) => {
+    let contacts
+    if (actor.role === 'user') {
+        const now = Date.now()
+        const doctorIds = await appointmentModel.distinct('docId', {
+            userId: actor.id,
+            payment: true,
+            cancelled: false,
+            scheduledAt: { $gte: new Date(now - COMMUNICATION_AFTER_MS), $lte: new Date(now + COMMUNICATION_BEFORE_MS) }
+        })
+        const doctors = await doctorModel.find({ _id: { $in: doctorIds } }).select('name image speciality').lean()
+        contacts = doctors.map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, image: item.image, subtitle: item.speciality }))
+    } else if (actor.role === 'doctor') {
+        const now = Date.now()
+        const userIds = await appointmentModel.distinct('userId', {
+            docId: actor.id,
+            payment: true,
+            cancelled: false,
+            scheduledAt: { $gte: new Date(now - COMMUNICATION_AFTER_MS), $lte: new Date(now + COMMUNICATION_BEFORE_MS) }
+        })
         const users = await userModel.find({ _id: { $in: userIds } }).select('name image email').lean()
-        return [
-            { id: process.env.ADMIN_EMAIL?.trim().toLowerCase(), role: 'admin', name: 'CarePulse Admin', subtitle: 'Support' },
+        const admins = await adminModel.find({}).select('email').lean()
+        contacts = [
+            ...admins.map(item => ({ id: item._id.toString(), role: 'admin', name: 'CarePulse Admin', subtitle: item.email })),
             ...users.map(item => ({ id: item._id.toString(), role: 'user', name: item.name, image: item.image, subtitle: item.email }))
         ]
+    } else {
+        const doctors = await doctorModel.find({}).select('name image speciality').lean()
+        contacts = doctors.map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, image: item.image, subtitle: item.speciality }))
     }
-    const doctors = await doctorModel.find({}).select('name image speciality').lean()
-    return doctors.map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, image: item.image, subtitle: item.speciality }))
+
+    return sortContactsByLatestMessage(actor, contacts)
 }
 
 export const configureChat = (io) => {

@@ -1,14 +1,18 @@
 import doctorModel from "../models/doctorModel.js"
 import bcrypt from "bcrypt"
-import jwt from "jsonwebtoken"
+import fs from 'fs'
 import appointmentModel from "../models/appointmentModel.js"
 import nodemailer from 'nodemailer' // Mail bhejne ke liye add kiya
 import { v2 as cloudinary } from 'cloudinary'
 import sharp from 'sharp'
-import { notifyAppointmentCompletion } from '../services/appointmentCompletion.js'
 import { hydrateAppointments } from '../services/hydrateAppointments.js'
-import { getPaymentDeadline } from '../services/appointmentTiming.js'
-import { notifyDoctorCancellation, refundAppointmentPayment } from '../services/appointmentRefund.js'
+import {
+    cancelAppointment as cancelAppointmentTransition,
+    completeAppointment,
+    confirmAppointment
+} from '../services/appointmentService.js'
+import { issueAuthToken } from '../services/authToken.js'
+import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
 
 const uploadCompressedDoctorImage = async (imagePath) => {
     const imageBuffer = await sharp(imagePath)
@@ -97,8 +101,9 @@ const loginDoctor = async (req, res) => {
         }
         const isMatch = await verifyDoctorPassword(doctor, normalizedPassword)
         if (isMatch) {
-            const token = jwt.sign({ id: doctor._id }, process.env.JWT_SECRET)
-            res.json({ success: true, token })
+            const token = issueAuthToken(doctor, 'doctor', process.env.DOCTOR_JWT_EXPIRES_IN || '1d')
+            setSessionCookie(res, 'doctor', token)
+            res.json({ success: true, authenticated: true })
         } else {
             res.json({ success: false, message: 'Invalid credentials' })
         }
@@ -126,21 +131,7 @@ const appointmentConfirm = async (req, res) => {
         const { appointmentId } = req.body
         const docId = req.docId
 
-        const appointmentData = await appointmentModel.findById(appointmentId)
-
-        if (appointmentData && appointmentData.docId === docId && !appointmentData.cancelled) {
-            const confirmedAt = Date.now()
-            const paymentTiming = getPaymentDeadline(appointmentData.slotDate, appointmentData.slotTime, confirmedAt)
-            if (!paymentTiming) {
-                return res.json({ success: false, message: 'Appointment is too close or has already started' })
-            }
-
-            await appointmentModel.findByIdAndUpdate(appointmentId, { 
-                status: 'Confirmed', 
-                confirmedAt,
-                paymentDueAt: paymentTiming.paymentDueAt,
-                paymentWindowMinutes: paymentTiming.paymentWindowMinutes
-            })
+        const { appointment: appointmentData, timing: paymentTiming } = await confirmAppointment({ appointmentId, doctorId: docId })
 
             res.json({ success: true, message: 'Appointment confirmed successfully' })
 
@@ -155,12 +146,9 @@ const appointmentConfirm = async (req, res) => {
             transporter.sendMail(mailOptions).catch((emailError) => {
                 console.log("Email sending failed to user: ", emailError.message)
             })
-        } else {
-            res.json({ success: false, message: 'Confirmation Failed' })
-        }
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        res.status(error.statusCode || 500).json({ success: false, message: error.message })
     }
 }
 
@@ -169,24 +157,11 @@ const appointmentComplete = async (req, res) => {
     try {
         const { appointmentId } = req.body
         const docId = req.docId
-        const appointmentData = await appointmentModel.findById(appointmentId)
-
-        if(appointmentData && appointmentData.docId === docId){
-            appointmentData.isCompleted = true
-            appointmentData.status = 'Completed'
-            appointmentData.completedAt = Date.now()
-            await appointmentData.save()
-            res.json({ success: true, message: 'Appointment completed' })
-
-            notifyAppointmentCompletion(appointmentData).catch(error => {
-                console.error('Completion notification failed:', error.message)
-            })
-        } else {
-            res.json({ success: false, message: 'Mark Failed' })
-        }
+        await completeAppointment({ appointmentId, doctorId: docId })
+        res.json({ success: true, message: 'Appointment completed' })
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        res.status(error.statusCode || 500).json({ success: false, message: error.message })
     }
 }
 
@@ -195,66 +170,8 @@ const appointmentCancel = async (req, res) => {
     try {
         const { appointmentId } = req.body
         const docId = req.docId
-        const existingAppointment = await appointmentModel.findById(appointmentId)
-
-        if (!existingAppointment || existingAppointment.docId !== docId) {
-            return res.json({ success: false, message: 'Cancellation Failed' })
-        }
-
-        if (existingAppointment.cancelled) {
-            return res.json({
-                success: true,
-                message: 'Appointment is already cancelled',
-                refundStatus: existingAppointment.refundStatus
-            })
-        }
-
-        const appointmentData = await appointmentModel.findOneAndUpdate(
-            { _id: appointmentId, docId, cancelled: false },
-            {
-                $set: {
-                    cancelled: true,
-                    status: 'Cancelled',
-                    cancelledAt: Date.now(),
-                    cancelledBy: 'doctor',
-                    refundStatus: existingAppointment.payment ? 'processing' : 'not_required'
-                }
-            },
-            { new: true }
-        )
-
-        if (!appointmentData) {
-            return res.json({ success: true, message: 'Appointment is already cancelled' })
-        }
-
-        const docData = await doctorModel.findById(docId)
-        const slotsBooked = docData?.slots_booked || {}
-        if (slotsBooked[appointmentData.slotDate]) {
-            slotsBooked[appointmentData.slotDate] = slotsBooked[appointmentData.slotDate]
-                .filter(slot => slot !== appointmentData.slotTime)
-            await doctorModel.findByIdAndUpdate(docId, { slots_booked: slotsBooked })
-        }
-
-        let refundResult = { status: 'not_required', amount: 0 }
-        if (appointmentData.payment) {
-            try {
-                refundResult = await refundAppointmentPayment(appointmentData)
-            } catch (refundError) {
-                refundResult = { status: 'failed', amount: appointmentData.amount }
-                await appointmentModel.findByIdAndUpdate(appointmentId, {
-                    refundStatus: 'failed',
-                    refundFailureReason: refundError.message
-                })
-                console.error(`Refund failed for appointment ${appointmentId}:`, refundError.message)
-            }
-        }
-
-        let emailSent = false
-        try {
-            emailSent = await notifyDoctorCancellation(appointmentData, refundResult)
-        } catch (emailError) {
-            console.error(`Cancellation email failed for appointment ${appointmentId}:`, emailError.message)
-        }
+        const result = await cancelAppointmentTransition({ appointmentId, actor: { role: 'doctor', id: docId } })
+        const refundResult = result.refund
 
         const message = refundResult.status === 'processed'
             ? 'Appointment cancelled and refund processed'
@@ -264,10 +181,10 @@ const appointmentCancel = async (req, res) => {
                     ? 'Appointment cancelled. Refund needs manual review'
                     : 'Appointment cancelled and patient notified'
 
-        res.json({ success: true, message, refundStatus: refundResult.status, emailSent })
+        res.json({ success: true, message: result.alreadyCancelled ? 'Appointment is already cancelled' : message, refundStatus: refundResult.status })
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        res.status(error.statusCode || 500).json({ success: false, message: error.message })
     }
 }
 
@@ -318,6 +235,7 @@ const doctorProfile = async (req, res) => {
 
 // API to update doctor profile
 const updateDoctorProfile = async (req, res) => {
+    const imageFile = req.file
     try {
         const docId = req.docId
         const { fees, address, available } = req.body
@@ -327,8 +245,8 @@ const updateDoctorProfile = async (req, res) => {
             available: available === true || available === 'true'
         }
 
-        if (req.file) {
-            const imageUpload = await uploadCompressedDoctorImage(req.file.path)
+        if (imageFile) {
+            const imageUpload = await uploadCompressedDoctorImage(imageFile.path)
             updateData.image = imageUpload.secure_url
         }
 
@@ -337,8 +255,15 @@ const updateDoctorProfile = async (req, res) => {
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
+    } finally {
+        if (imageFile?.path) await fs.promises.unlink(imageFile.path).catch(() => {})
     }
 }
 
+const logoutDoctor = (req, res) => {
+    clearSessionCookie(res, 'doctor')
+    res.json({ success: true, message: 'Signed out' })
+}
+
 // Naye function 'appointmentConfirm' ko yahan export kiya hai
-export { changeAvailablity, doctorList, loginDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm }
+export { changeAvailablity, doctorList, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm }

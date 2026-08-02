@@ -1,15 +1,21 @@
 import validator from 'validator'
 import bcrypt from 'bcrypt'
+import crypto from 'crypto'
+import fs from 'fs'
+import sharp from 'sharp'
 import userModel from '../models/userModel.js'
-import jwt from 'jsonwebtoken'
 import {v2 as cloudinary} from 'cloudinary'
 import doctorModel from '../models/doctorModel.js'
-import appointmentModel from '../models/appointmentModel.js'
+import appointmentModel, { APPOINTMENT_STATUS } from '../models/appointmentModel.js'
 import razorpay from 'razorpay'
-import { sendOtpMail } from '../emailVerify/sendOtpMail.js'
 import nodemailer from 'nodemailer' 
 import { hydrateAppointments } from '../services/hydrateAppointments.js'
 import { getAppointmentStartTime, requiresSpecialApproval } from '../services/appointmentTiming.js'
+import { cancelAppointment as cancelAppointmentTransition } from '../services/appointmentService.js'
+import { issueAuthToken } from '../services/authToken.js'
+import { toPaise, verifyRazorpaySignature } from '../services/paymentSecurity.js'
+import authExchangeModel from '../models/authExchangeModel.js'
+import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
 
 const transporter = nodemailer.createTransport({
     service: 'gmail',
@@ -22,7 +28,8 @@ const transporter = nodemailer.createTransport({
 // API to register user
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password } = req.body
+        const { name, password } = req.body
+        const email = req.body.email?.trim().toLowerCase()
 
         if (!name || !password || !email) {
             return res.json({ success: false, message: 'Missing Details' })
@@ -32,8 +39,8 @@ const registerUser = async (req, res) => {
             return res.json({ success: false, message: 'Enter a valid email' })
         }
 
-        if (password.length < 8) {
-            return res.json({ success: false, message: 'Enter a strong password' })
+        if (password.length < 8 || !/[a-z]/i.test(password) || !/\d/.test(password)) {
+            return res.json({ success: false, message: 'Password must be at least 8 characters and include a letter and number' })
         }
 
         const existingUser = await userModel.findOne({ email })
@@ -45,22 +52,17 @@ const registerUser = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, salt)
 
         const userData = {
-            name,
+            name: name.trim(),
             email,
-            password: hashedPassword,
-            isVerified: true
+            password: hashedPassword
         }
 
         const newUser = new userModel(userData)
         await newUser.save()
 
-        const token = jwt.sign(
-            { id: newUser._id },
-            process.env.JWT_SECRET,
-            { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-        )
-
-        res.json({ success: true, token, message: "Account created successfully" })
+        const token = issueAuthToken(newUser, 'user', process.env.JWT_EXPIRES_IN || '7d')
+        setSessionCookie(res, 'user', token)
+        res.json({ success: true, authenticated: true, message: "Account created successfully" })
 
     } catch (error) {
         console.log(error)
@@ -71,7 +73,8 @@ const registerUser = async (req, res) => {
 // API for user login
 const loginUser = async (req, res) => {
     try {
-        const { email, password } = req.body
+        const email = req.body.email?.trim().toLowerCase()
+        const { password } = req.body
         const user = await userModel.findOne({ email })
 
         if (!user) {
@@ -83,12 +86,9 @@ const loginUser = async (req, res) => {
 
         const isMatch = await bcrypt.compare(password, user.password)
         if (isMatch) {
-            const token = jwt.sign(
-                { id: user._id },
-                process.env.JWT_SECRET,
-                { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-            )
-            res.json({ success: true, token })
+            const token = issueAuthToken(user, 'user', process.env.JWT_EXPIRES_IN || '7d')
+            setSessionCookie(res, 'user', token)
+            res.json({ success: true, authenticated: true })
         } else {
             res.json({ success: false, message: 'Invalid credentials' })
         }
@@ -115,9 +115,10 @@ const getProfile = async (req, res) => {
 
 // API to update user profile
 const updateProfile = async (req,res) => {
+    const imageFile = req.file
     try {
-        const {userId,name, phone, address, dob , gender} = req.body
-        const imageFile = req.file
+        const userId = req.userId
+        const {name, phone, address, dob , gender} = req.body
 
         const user = await userModel.findById(userId)
         if (!user) {
@@ -134,18 +135,21 @@ const updateProfile = async (req,res) => {
         }
 
         if(imageFile){
+            await sharp(imageFile.path).metadata()
             const imageUpload = await cloudinary.uploader.upload(imageFile.path,{resource_type:'image'})
             updateData.image = imageUpload.secure_url
         }
 
         const userData = await userModel
-            .findByIdAndUpdate(userId, updateData, { new: true, runValidators: true })
+            .findByIdAndUpdate(userId, updateData, { returnDocument: 'after', runValidators: true })
             .select('-password')
 
         res.json({success:true,message:"Profile Updated",userData})
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
+    } finally {
+        if (imageFile?.path) await fs.promises.unlink(imageFile.path).catch(() => {})
     }
 }
 
@@ -155,6 +159,7 @@ const bookAppointment = async (req,res) => {
         const {userId} = req
         const {docId, slotDate, slotTime} = req.body
         const docData = await doctorModel.findById(docId).select('-password')
+        if (!docData) return res.status(404).json({ success: false, message: 'Doctor not found' })
 
         const approval = requiresSpecialApproval(slotDate, slotTime)
         if (!approval) {
@@ -168,23 +173,15 @@ const bookAppointment = async (req,res) => {
             return res.json({success:false, message:"Doctor is not available"})
         }
 
-        let slotsBooked = docData.slots_booked
-        if(slotsBooked[slotDate]){
-            if(slotsBooked[slotDate].includes(slotTime)){
-                return res.json({success:false, message:"Slot not available"})
-            }else{
-                slotsBooked[slotDate].push(slotTime)
-            }
-        }else{
-            slotsBooked[slotDate] = []
-            slotsBooked[slotDate].push(slotTime)
-        }
-
         const userData = await userModel.findById(userId).select('-password')
-        delete docData.slots_booked
+        if (!userData) return res.status(404).json({ success: false, message: 'User not found' })
+        const { slots_booked: ignoredSlots, ...safeDoctorData } = docData.toObject()
 
         const appointmentData = {
-            userId, docId, slotDate, slotTime, userData, docData,
+            userId, docId, slotDate, slotTime,
+            scheduledAt: new Date(approval.startTime),
+            activeSlotKey: `${docId}:${approval.startTime}`,
+            userData: userData.toObject(), docData: safeDoctorData,
             amount: docData.fees, date: Date.now(),
             status: 'Pending',
             specialApprovalRequired: approval.required
@@ -193,7 +190,9 @@ const bookAppointment = async (req,res) => {
         const newAppointment = new appointmentModel(appointmentData)
         await newAppointment.save()
         
-        await doctorModel.findByIdAndUpdate(docId,{slots_booked:slotsBooked})
+        await doctorModel.findByIdAndUpdate(docId, {
+            $addToSet: { [`slots_booked.${slotDate}`]: slotTime }
+        })
         
         const bookingMessage = approval.required
             ? 'Appointment is less than 15 minutes away. Special doctor approval requested.'
@@ -204,9 +203,9 @@ const bookAppointment = async (req,res) => {
         // is not delayed by the mail provider.
         const mailOptions = {
             from: process.env.MAIL_USER,
-            to: docData.email,
+            to: safeDoctorData.email,
             subject: approval.required ? `Urgent Appointment Approval - ${userData.name}` : `New Appointment Request - ${userData.name}`,
-            text: `Hello Dr. ${docData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.${approval.required ? '\n\nThe appointment starts in less than 15 minutes and requires your special approval.' : ''}\n\nPlease log in to your dashboard to confirm this appointment.`
+            text: `Hello Dr. ${safeDoctorData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.${approval.required ? '\n\nThe appointment starts in less than 15 minutes and requires your special approval.' : ''}\n\nPlease log in to your dashboard to confirm this appointment.`
         }
         transporter.sendMail(mailOptions).catch((emailError) => {
             console.log("Email sending failed (but appointment booked): ", emailError.message)
@@ -214,7 +213,10 @@ const bookAppointment = async (req,res) => {
         
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        if (error?.code === 11000 && error?.keyPattern?.activeSlotKey) {
+            return res.status(409).json({ success: false, message: 'This slot was just booked. Please choose another time.' })
+        }
+        res.status(500).json({ success: false, message: 'Unable to book appointment' })
     }
 }
 
@@ -236,30 +238,19 @@ const cancelAppointment = async (req,res) => {
         const appointmentId = req.body.appointmentId
         const userId = req.userId
 
-        const appointmentData = await appointmentModel.findById(appointmentId)
-        if (!appointmentData) {
-            return res.json({ success: false, message: 'Appointment not found' })
-        }
-        if(appointmentData.userId.toString() !== userId.toString()){
-            return res.json({success:false, message:"Unauthorized action"})
-        }
-
-        await appointmentModel.findByIdAndUpdate(appointmentId,{cancelled:true, status: 'Cancelled'})
-
-        const {docId, slotDate, slotTime} = appointmentData
-        const docData = await doctorModel.findById(docId)
-        let slotsBooked = docData.slots_booked || {}
-
-        if (slotsBooked[slotDate]) {
-            slotsBooked[slotDate] = slotsBooked[slotDate].filter(e => e !== slotTime)
-        }
-
-        await doctorModel.findByIdAndUpdate(docId,{slots_booked:slotsBooked})
-        res.json({success:true, message:"Appointment Cancelled"})
+        const result = await cancelAppointmentTransition({ appointmentId, actor: { role: 'user', id: userId } })
+        const message = result.alreadyCancelled
+            ? 'Appointment is already cancelled'
+            : result.refund.status === 'failed'
+                ? 'Appointment cancelled. Refund needs manual review.'
+                : ['pending', 'processed'].includes(result.refund.status)
+                    ? 'Appointment cancelled and refund initiated.'
+                    : 'Appointment cancelled.'
+        res.json({success:true, message, refundStatus: result.refund.status})
         
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        res.status(error.statusCode || 500).json({ success: false, message: error.message })
     }
 }
 
@@ -274,73 +265,181 @@ const paymentRazorpay = async (req,res) => {
         const appointmentData = await appointmentModel.findById(appointmentId)
 
         if(!appointmentData || appointmentData.cancelled){
-            return res.json({success:false, message:"Appointment Cancelled or not found"})
+            return res.status(404).json({success:false, message:"Appointment cancelled or not found"})
+        }
+        if (String(appointmentData.userId) !== String(req.userId)) {
+            return res.status(403).json({ success: false, message: 'You cannot pay for this appointment' })
+        }
+        if (appointmentData.payment) {
+            return res.json({ success: true, alreadyPaid: true, message: 'Appointment is already paid' })
         }
 
-        // Optional check: Agar confirmed nahi hai to pay nahi kar sakta
-        if(appointmentData.status !== 'Confirmed') {
-            return res.json({success:false, message:"Please wait for Doctor's confirmation before paying."})
+        if(![APPOINTMENT_STATUS.AWAITING_PAYMENT, APPOINTMENT_STATUS.CONFIRMED].includes(appointmentData.status)) {
+            return res.status(409).json({success:false, message:"Please wait for the doctor's confirmation before paying."})
         }
 
         const appointmentStart = getAppointmentStartTime(appointmentData.slotDate, appointmentData.slotTime)
         if (!appointmentStart || appointmentStart <= Date.now()) {
-            return res.json({success:false, message:"Appointment has already started. Payment is closed."})
+            return res.status(409).json({success:false, message:"Appointment has already started. Payment is closed."})
         }
         if (appointmentData.paymentDueAt && appointmentData.paymentDueAt <= Date.now()) {
-            return res.json({success:false, message:"Payment deadline has expired."})
+            return res.status(409).json({success:false, message:"Payment deadline has expired."})
+        }
+
+        const amount = toPaise(appointmentData.amount)
+        const currency = String(process.env.CURRENCY || 'INR').toUpperCase()
+        if (appointmentData.razorpayOrderId) {
+            try {
+                const existingOrder = await razorpayInstance.orders.fetch(appointmentData.razorpayOrderId)
+                if (
+                    existingOrder.receipt === appointmentId &&
+                    Number(existingOrder.amount) === amount &&
+                    existingOrder.currency === currency &&
+                    ['created', 'attempted', 'paid'].includes(existingOrder.status)
+                ) {
+                    return res.json({ success: true, order: existingOrder })
+                }
+            } catch (error) {
+                console.warn(`Stored Razorpay order ${appointmentData.razorpayOrderId} could not be reused:`, error.message)
+            }
+        }
+
+        const lockToken = crypto.randomUUID()
+        const now = new Date()
+        const lockedAppointment = await appointmentModel.findOneAndUpdate(
+            {
+                _id: appointmentId,
+                userId: req.userId,
+                payment: false,
+                cancelled: false,
+                $or: [
+                    { paymentOrderLockUntil: null },
+                    { paymentOrderLockUntil: { $lt: now } }
+                ]
+            },
+            {
+                $set: {
+                    paymentOrderLockToken: lockToken,
+                    paymentOrderLockUntil: new Date(now.getTime() + 30 * 1000)
+                }
+            },
+            { returnDocument: 'after' }
+        )
+        if (!lockedAppointment) {
+            return res.status(409).json({ success: false, message: 'Payment order creation is already in progress. Please retry shortly.' })
         }
 
         const options = {
-            amount: appointmentData.amount * 100, 
-            currency: process.env.CURRENCY,
+            amount,
+            currency,
             receipt: appointmentId,
+            notes: { appointmentId, userId: req.userId }
         }
 
-        const order = await razorpayInstance.orders.create(options)
-        appointmentData.razorpayOrderId = order.id
-        await appointmentData.save()
-        res.json({success:true, order})
+        try {
+            const order = await razorpayInstance.orders.create(options)
+            const stored = await appointmentModel.findOneAndUpdate(
+                { _id: appointmentId, paymentOrderLockToken: lockToken, payment: false, cancelled: false },
+                {
+                    $set: { razorpayOrderId: order.id },
+                    $unset: { paymentOrderLockToken: 1, paymentOrderLockUntil: 1 }
+                },
+                { returnDocument: 'after' }
+            )
+            if (!stored) return res.status(409).json({ success: false, message: 'Appointment state changed while creating the payment order' })
+            return res.json({success:true, order})
+        } finally {
+            await appointmentModel.updateOne(
+                { _id: appointmentId, paymentOrderLockToken: lockToken },
+                { $unset: { paymentOrderLockToken: 1, paymentOrderLockUntil: 1 } }
+            ).catch(() => {})
+        }
         
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        res.status(500).json({ success: false, message: 'Unable to create payment order. Please try again.' })
     }
 }
 
 const verifyRazorpay = async (req,res) => {
     try {
-        const {razorpay_order_id} = req.body
-        const orderInfo = await razorpayInstance.orders.fetch(razorpay_order_id)
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body
+        if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+            return res.status(400).json({ success: false, message: 'Incomplete payment verification data' })
+        }
+        if (!verifyRazorpaySignature({
+            orderId: razorpay_order_id,
+            paymentId: razorpay_payment_id,
+            signature: razorpay_signature,
+            secret: process.env.RAZORPAY_KEY_SECRET
+        })) {
+            return res.status(400).json({ success: false, message: 'Invalid payment signature' })
+        }
 
-        if(orderInfo.status === 'paid'){
-            const appointmentData = await appointmentModel.findById(orderInfo.receipt)
-            if (!appointmentData) {
-                return res.json({ success: false, message: 'Appointment not found' })
+        const appointmentData = await appointmentModel.findOne({ razorpayOrderId: razorpay_order_id })
+        if (!appointmentData) return res.status(404).json({ success: false, message: 'Payment order not found' })
+        if (String(appointmentData.userId) !== String(req.userId)) {
+            return res.status(403).json({ success: false, message: 'You cannot verify this payment' })
+        }
+        if (appointmentData.cancelled) return res.status(409).json({ success: false, message: 'Appointment has been cancelled' })
+        if (appointmentData.payment) {
+            if (appointmentData.razorpayPaymentId === razorpay_payment_id) {
+                return res.json({ success: true, message: 'Payment already verified' })
             }
+            return res.status(409).json({ success: false, message: 'A different payment is already attached to this appointment' })
+        }
 
-            const shouldNotify = !appointmentData.payment
-            appointmentData.payment = true
-            appointmentData.razorpayOrderId = razorpay_order_id
-            appointmentData.razorpayPaymentId = req.body.razorpay_payment_id || appointmentData.razorpayPaymentId
-            appointmentData.refundStatus = 'not_required'
-            await appointmentData.save()
-            res.json({success:true, message:"Payment Successful"})
+        const [orderInfo, paymentInfo] = await Promise.all([
+            razorpayInstance.orders.fetch(razorpay_order_id),
+            razorpayInstance.payments.fetch(razorpay_payment_id)
+        ])
+        const expectedAmount = toPaise(appointmentData.amount)
+        const expectedCurrency = String(process.env.CURRENCY || 'INR').toUpperCase()
+        const paymentMatches =
+            orderInfo.id === appointmentData.razorpayOrderId &&
+            orderInfo.receipt === appointmentData._id.toString() &&
+            Number(orderInfo.amount) === expectedAmount &&
+            orderInfo.currency === expectedCurrency &&
+            orderInfo.status === 'paid' &&
+            paymentInfo.order_id === orderInfo.id &&
+            Number(paymentInfo.amount) === expectedAmount &&
+            paymentInfo.currency === expectedCurrency &&
+            paymentInfo.status === 'captured'
 
-            if (shouldNotify) {
-                const paymentDetails = `Amount: ₹${appointmentData.amount}\nAppointment: ${appointmentData.slotDate} at ${appointmentData.slotTime}\nPayment ID: ${req.body.razorpay_payment_id || 'Online payment'}`
+        if (!paymentMatches) {
+            return res.status(400).json({ success: false, message: 'Payment details do not match this appointment' })
+        }
+
+        const updated = await appointmentModel.findOneAndUpdate(
+            { _id: appointmentData._id, payment: false, cancelled: false, razorpayOrderId: razorpay_order_id },
+            {
+                $set: {
+                    payment: true,
+                    status: APPOINTMENT_STATUS.CONFIRMED,
+                    razorpayPaymentId: razorpay_payment_id,
+                    refundStatus: 'not_required'
+                }
+            },
+            { returnDocument: 'after', runValidators: true }
+        )
+        if (!updated) return res.status(409).json({ success: false, message: 'Payment was already processed or appointment state changed' })
+        res.json({success:true, message:"Payment successful"})
+
+            {
+                const paymentDetails = `Amount: ₹${updated.amount}\nAppointment: ${updated.slotDate} at ${updated.slotTime}\nPayment ID: ${razorpay_payment_id}`
 
                 Promise.allSettled([
                     transporter.sendMail({
                         from: process.env.MAIL_USER,
-                        to: appointmentData.userData.email,
+                        to: updated.userData.email,
                         subject: 'Payment Successful - Appointment Confirmed',
-                        text: `Hello ${appointmentData.userData.name},\n\nYour appointment payment has been received successfully.\n\nDoctor: ${appointmentData.docData.name}\n${paymentDetails}\n\nThank you,\nCarePulse`
+                        text: `Hello ${updated.userData.name},\n\nYour appointment payment has been received successfully.\n\nDoctor: ${updated.docData.name}\n${paymentDetails}\n\nThank you,\nCarePulse`
                     }),
                     transporter.sendMail({
                         from: process.env.MAIL_USER,
-                        to: appointmentData.docData.email,
+                        to: updated.docData.email,
                         subject: 'Patient Payment Received',
-                        text: `Hello ${appointmentData.docData.name},\n\nPayment has been completed for the following appointment.\n\nPatient: ${appointmentData.userData.name}\n${paymentDetails}\n\nCarePulse`
+                        text: `Hello ${updated.docData.name},\n\nPayment has been completed for the following appointment.\n\nPatient: ${updated.userData.name}\n${paymentDetails}\n\nCarePulse`
                     })
                 ]).then((results) => {
                     results.forEach((result, index) => {
@@ -350,9 +449,6 @@ const verifyRazorpay = async (req,res) => {
                     })
                 })
             }
-        }else{
-            res.json({success:false, message:"Payment failed"})
-        }
         
     } catch (error) {
         console.log(error)
@@ -360,11 +456,17 @@ const verifyRazorpay = async (req,res) => {
     }
 }
 
-const googleAuthCallback = (req, res) => {
+const googleAuthCallback = async (req, res) => {
     try {
-        const token = jwt.sign({ id: req.user._id }, process.env.JWT_SECRET, { expiresIn: '7d' })
+        const code = crypto.randomBytes(32).toString('hex')
+        const codeHash = crypto.createHash('sha256').update(code).digest('hex')
+        await authExchangeModel.create({
+            codeHash,
+            userId: req.user._id,
+            expiresAt: new Date(Date.now() + 2 * 60 * 1000)
+        })
         const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
-        res.redirect(`${clientUrl}/login?token=${token}`)
+        res.redirect(`${clientUrl}/login?code=${encodeURIComponent(code)}`)
     } catch (error) {
         console.error('Google login error:', error)
         const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
@@ -372,139 +474,28 @@ const googleAuthCallback = (req, res) => {
     }
 }
 
-const verification = async (req, res) => {
+const exchangeGoogleCode = async (req, res) => {
     try {
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.json({ success: false, message: "Authorization token is missing or invalid" })
-        }
-        const token = authHeader.split(" ")[1]
-
-        let decoded;
-        try {
-            decoded = jwt.verify(token, process.env.JWT_SECRET)
-        } catch (err) {
-            return res.json({ success: false, message: "The registration token has expired or is invalid" })
-        }
-        
-        const user = await userModel.findById(decoded.id)
-        if (!user) {
-            return res.json({ success: false, message: "User not found" })
-        }
-        user.token = null
-        user.isVerified = true
-        await user.save()
-
-        return res.json({ success: true, message: "Email verified successfully" })
+        const code = String(req.body.code || '')
+        const codeHash = crypto.createHash('sha256').update(code).digest('hex')
+        const exchange = await authExchangeModel.findOneAndDelete({ codeHash, expiresAt: { $gt: new Date() } })
+        if (!exchange) return res.status(400).json({ success: false, message: 'Google sign-in code is invalid or expired' })
+        const user = await userModel.findById(exchange.userId)
+        if (!user) return res.status(404).json({ success: false, message: 'User not found' })
+        setSessionCookie(res, 'user', issueAuthToken(user, 'user', process.env.JWT_EXPIRES_IN || '7d'))
+        return res.json({ success: true, authenticated: true })
     } catch (error) {
-        return res.json({ success: false, message: error.message })
+        return res.status(400).json({ success: false, message: 'Unable to complete Google sign-in' })
     }
 }
 
-const forgotPassword = async (req, res) => {
-    try {
-        const { email } = req.body;
-        const user = await userModel.findOne({ email })
-        if (!user) {
-            return res.json({ success: false, message: "User not found" })
-        }
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        const expiry = new Date(Date.now() + 10 * 60 * 1000)
-
-        user.otp = otp;
-        user.otpExpiry = expiry;
-        await user.save()
-        
-        await sendOtpMail(email, otp);
-        
-        return res.json({ success: true, message: "OTP sent successfully" })
-    } catch (error) {
-        return res.json({ success: false, message: error.message })
-    }
-}
-
-const verifyOTP = async (req, res)=>{
-    const {otp} = req.body
-    const email = req.params.email
-
-    if(!otp){
-        return res.json({ success: false, message: "OTP is required" })
-    }
-    try {
-        const user = await userModel.findOne({email})
-        if(!user){
-            return res.json({ success: false, message: "User not found" })
-        }
-        if(!user.otp || !user.otpExpiry){
-            return res.json({ success: false, message: "OTP not generated or already verified" })
-        }
-        if (user.otpExpiry < new Date()){
-            return res.json({ success: false, message: "OTP has expired. Please request a new one" })
-        }
-        if(otp !== user.otp){
-            return res.json({ success: false, message: "Invalid OTP" })
-        }
-
-        user.otp = null
-        user.otpExpiry = null
-        await user.save()
-
-        const resetToken = jwt.sign(
-            { email, purpose: 'password-reset' },
-            process.env.JWT_SECRET,
-            { expiresIn: '10m' }
-        )
-
-        return res.json({ success: true, message: "OTP verified successfully", resetToken })
-    } catch (error) {
-        return res.json({ success: false, message: "Internal server error" })
-    }
-}
-
-const changePassword = async (req, res)=>{
-    const {newPassword, confirmPassword} = req.body
-    const email = req.params.email
-    const resetToken = req.headers.resettoken
-
-    if(!newPassword || !confirmPassword){
-        return res.json({ success: false, message: "All fields are required" })
-    }
-    if(newPassword !== confirmPassword) {
-        return res.json({ success: false, message: "Passwords do not match" })
-    }
-    if(!resetToken){
-        return res.json({ success: false, message: "Please verify OTP before resetting your password" })
-    }
-
-    let decoded
-    try {
-        decoded = jwt.verify(resetToken, process.env.JWT_SECRET)
-    } catch (err) {
-        return res.json({ success: false, message: "Reset session expired or invalid. Please verify OTP again" })
-    }
-    if(decoded.purpose !== 'password-reset' || decoded.email !== email){
-        return res.json({ success: false, message: "Reset session expired or invalid. Please verify OTP again" })
-    }
-    try {
-        const user = await userModel.findOne({email})
-        if(!user){
-            return res.json({ success: false, message: "User not found" })
-        }
-
-        const salt = await bcrypt.genSalt(10)
-        const hashedPassword = await bcrypt.hash(newPassword, salt)
-        
-        user.password = hashedPassword
-        await user.save()
-
-        return res.json({ success: true, message: "Password changed successfully" })
-    } catch (error) {
-        return res.json({ success: false, message: "Internal server error" })
-    }
+const logoutUser = (req, res) => {
+    clearSessionCookie(res, 'user')
+    res.json({ success: true, message: 'Signed out' })
 }
 
 export { 
     registerUser, loginUser, getProfile, updateProfile, bookAppointment,
     listAppointment, cancelAppointment, paymentRazorpay, verifyRazorpay,
-    googleAuthCallback, verification, forgotPassword, verifyOTP, changePassword
+    googleAuthCallback, exchangeGoogleCode, logoutUser
 }

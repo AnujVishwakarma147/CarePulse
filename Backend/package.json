@@ -6,10 +6,12 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test",
     "start": "node server.js",
     "server": "nodemon server.js",
-    "seed:doctors": "node scripts/seedDoctors.js"
+    "seed:doctors": "node scripts/seedDoctors.js",
+    "seed:admin": "node scripts/seedAdmin.js",
+    "migrate:appointments": "node scripts/migrateAppointments.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -22,7 +24,6 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.3.0",
     "multer": "^2.1.1",
-    "node-cron": "^4.6.0",
     "nodemailer": "^9.0.3",
     "nodemon": "^3.1.14",
     "passport": "^0.7.0",

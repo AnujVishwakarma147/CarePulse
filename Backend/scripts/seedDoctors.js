@@ -14,7 +14,12 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(scriptDir, '../..')
 const assetsFile = path.join(projectRoot, 'frontend/src/assets/assets.js')
 const imagesDir = path.join(projectRoot, 'frontend/src/assets')
-const defaultPassword = process.env.SEED_DOCTOR_PASSWORD || 'Doctor@123'
+const defaultPassword = process.env.SEED_DOCTOR_PASSWORD
+
+if (!defaultPassword || defaultPassword.length < 12) {
+  console.error('SEED_DOCTOR_PASSWORD must be set to at least 12 characters.')
+  process.exit(1)
+}
 
 const uploadDoctorImage = async (imagePath) => {
   const imageBuffer = await sharp(imagePath)

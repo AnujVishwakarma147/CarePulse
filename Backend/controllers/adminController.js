@@ -1,19 +1,22 @@
 import validator from "validator"
 import bcrypt from "bcrypt"
+import fs from 'fs'
+import sharp from 'sharp'
 import { v2 as cloudinary } from "cloudinary"
 import doctorModel from "../models/doctorModel.js"
-import jwt from 'jsonwebtoken'
 import appointmentModel from "../models/appointmentModel.js"
 import userModel from "../models/userModel.js"
 import adminModel from "../models/adminModel.js"
 import { hydrateAppointments } from "../services/hydrateAppointments.js"
+import { cancelAppointment as cancelAppointmentTransition } from '../services/appointmentService.js'
+import { issueAuthToken } from '../services/authToken.js'
+import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
 
 // API for adding doctor
 const addDoctor = async (req,res)=>{
-    
+    const imageFile = req.file
     try {
         const  {name, email, password, speciality, degree, experience, about, fees, address}=req.body
-        const imageFile = req.file
         const normalizedEmail = email?.trim().toLowerCase()
         
         // checking for all data to add doctor
@@ -36,6 +39,7 @@ const addDoctor = async (req,res)=>{
         const hashedPassword= await bcrypt.hash(password,salt)
 
         // upload image to cloudinary
+        await sharp(imageFile.path).metadata()
         const imageUpload = await cloudinary.uploader.upload(imageFile.path, {resource_type:"image"})
         const imageUrl = imageUpload.secure_url
 
@@ -61,6 +65,8 @@ const addDoctor = async (req,res)=>{
     } catch (error) {
         console.log(error)
         res.json({success:false ,message:error.message})
+    } finally {
+        if (imageFile?.path) await fs.promises.unlink(imageFile.path).catch(() => {})
     }
 }
 
@@ -71,13 +77,16 @@ const loginAdmin = async(req,res) => {
         const normalizedEmail = email?.trim().toLowerCase()
         const normalizedPassword = password?.trim()
 
+        if (!normalizedEmail || !normalizedPassword) {
+            return res.status(400).json({ success: false, message: 'Invalid credentials' })
+        }
         const storedAdmin = await adminModel.findOne({ email: normalizedEmail })
         const storedMatch = storedAdmin ? await bcrypt.compare(normalizedPassword, storedAdmin.password) : false
-        const envMatch = !storedAdmin && normalizedEmail === process.env.ADMIN_EMAIL?.trim().toLowerCase() && normalizedPassword === process.env.ADMIN_PASSWORD?.trim()
 
-        if(storedMatch || envMatch){
-            const token = jwt.sign({ role: 'admin', email: normalizedEmail }, process.env.JWT_SECRET, { expiresIn: '1d' })
-            res.json({success:true,token})
+        if(storedMatch){
+            const token = issueAuthToken(storedAdmin, 'admin', process.env.ADMIN_JWT_EXPIRES_IN || '1d')
+            setSessionCookie(res, 'admin', token)
+            res.json({success:true,authenticated:true})
         }else{
             res.json({success: false,message:"Invalid credentials"})
         }
@@ -85,6 +94,11 @@ const loginAdmin = async(req,res) => {
         console.log(error)
         res.json({success: false, message:error.message})
     }
+}
+
+const logoutAdmin = (req, res) => {
+    clearSessionCookie(res, 'admin')
+    res.json({ success: true, message: 'Signed out' })
 }
 
 // API to get all doctors list for admin panel
@@ -137,28 +151,21 @@ const appointmentsAdmin = async (req,res) =>{
 const appointmentCancel = async (req,res) => {
     try {
         const appointmentId = req.body.appointmentId
-        const appointmentData = await appointmentModel.findById(appointmentId)
-        
-        if (!appointmentData) {
-            return res.json({ success: false, message: 'Appointment not found' })
-        }
-
-        await appointmentModel.findByIdAndUpdate(appointmentId,{cancelled:true})
-
-        // releasing doctor slot
-        const {docId, slotDate, slotTime} = appointmentData
-        const docData = await doctorModel.findById(docId)
-        let slotsBooked = docData.slots_booked || {}
-
-        if (slotsBooked[slotDate]) {
-            slotsBooked[slotDate] = slotsBooked[slotDate].filter(e => e !== slotTime)
-        }
-
-        await doctorModel.findByIdAndUpdate(docId,{slots_booked:slotsBooked})
-        res.json({success:true, message:"Appointment Cancelled"})
+        const result = await cancelAppointmentTransition({
+            appointmentId,
+            actor: { role: 'admin', id: req.adminId }
+        })
+        const message = result.alreadyCancelled
+            ? 'Appointment is already cancelled'
+            : result.refund.status === 'failed'
+                ? 'Appointment cancelled. Refund needs manual review.'
+                : ['pending', 'processed'].includes(result.refund.status)
+                    ? 'Appointment cancelled and refund initiated.'
+                    : 'Appointment cancelled.'
+        res.json({success:true, message, refundStatus: result.refund.status})
     } catch (error) {
         console.log(error)
-        res.json({ success: false, message: error.message })
+        res.status(error.statusCode || 500).json({ success: false, message: error.message })
     }
 }
 
@@ -183,4 +190,4 @@ const adminDashboard = async (req,res) => {
     }
 }
 
-export { addDoctor, loginAdmin, allDoctors, appointmentsAdmin, appointmentCancel, adminDashboard, changeAvailability }
+export { addDoctor, loginAdmin, logoutAdmin, allDoctors, appointmentsAdmin, appointmentCancel, adminDashboard, changeAvailability }

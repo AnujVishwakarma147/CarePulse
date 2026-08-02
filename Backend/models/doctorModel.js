@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 const doctorSchema= new mongoose.Schema({
     name: {type:String, required:true},
-    email: {type:String, required:true, unique:true},
+    email: {type:String, required:true, unique:true, lowercase:true, trim:true},
     password: {type:String, required:true},
     image: {type:String, required:true},
     speciality: {type:String, required:true},
@@ -15,7 +15,10 @@ const doctorSchema= new mongoose.Schema({
     date: {type:Number, required:true},
     slots_booked: {type:Object, default:{}},
     otp: {type:String, default:null},
-    otpExpiry: {type:Date, default:null}
+    otpExpiry: {type:Date, default:null},
+    otpAttempts: {type:Number, default:0},
+    resetNonce: {type:String, default:null},
+    tokenVersion: {type:Number, default:0}
 },{minimize:false})
 
 const doctorModel = mongoose.models.doctor || mongoose.model('doctor',doctorSchema)
