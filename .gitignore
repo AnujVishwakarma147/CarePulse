@@ -9,6 +9,7 @@
 **/dist/
 **/.vite/
 **/.vite-temp/
+**/.vercel/
 
 # Logs
 *.log
