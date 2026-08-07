@@ -5,7 +5,10 @@ import userModel from "../models/userModel.js";
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: "/api/auth/google/callback"
+    callbackURL: "/api/auth/google/callback",
+    // Vercel terminates TLS before forwarding the request to Express.
+    // Trust its forwarded protocol so Passport generates an https callback.
+    proxy: true
   },
   async (accessToken, refreshToken, profile, cb) => {
     try {
