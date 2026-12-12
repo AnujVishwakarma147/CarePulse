@@ -1,9 +1,11 @@
-import React, { useContext, useEffect } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
+import { FiSearch } from 'react-icons/fi'
 import { AdminContext } from '../../context/AdminContextValue'
 import { motion } from 'motion/react'
 
 const DoctorsList = () => {
-  const { doctors, aToken, getAllDoctors, changeAvailability } = useContext(AdminContext)
+  const { doctors, aToken, backendUrl, getAllDoctors, changeAvailability } = useContext(AdminContext)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     if (aToken) {
@@ -11,29 +13,39 @@ const DoctorsList = () => {
     }
   }, [aToken, getAllDoctors])
 
+  const filteredDoctors = useMemo(() => doctors.filter(doctor =>
+    `${doctor.name} ${doctor.speciality}`.toLowerCase().includes(search.trim().toLowerCase())
+  ), [doctors, search])
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       className="m-5 md:m-8 w-full max-w-6xl"
     >
-      <div className="mb-6">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
         <p className="text-xs font-mono font-medium tracking-widest text-primary uppercase mb-1">Directory</p>
         <h1 className="text-2xl font-display text-ink">All Doctors</h1>
+        </div>
+        <label className="relative block w-full sm:max-w-sm">
+          <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search doctor or speciality" className="w-full rounded-xl border border-ink/10 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-primary/40" />
+        </label>
       </div>
 
-      <div className="flex flex-nowrap gap-5 overflow-x-auto pt-2 pb-4">
-        {doctors && doctors.map((item, index) => {
+      <div className="grid grid-cols-1 gap-5 pt-2 pb-4 sm:grid-cols-2 xl:grid-cols-3">
+        {filteredDoctors.map((item) => {
           if (!item) return null;
 
           return (
             <motion.div
               whileHover={{ y: -5 }}
-              className="w-64 shrink-0 border border-ink/5 rounded-2xl overflow-hidden bg-white card-shadow hover:shadow-xl hover:shadow-primary/10 transition-all duration-300 flex flex-col"
-              key={index}
+              className="w-full min-w-0 border border-ink/5 rounded-2xl overflow-hidden bg-white card-shadow hover:shadow-xl hover:shadow-primary/10 transition-all duration-300 flex flex-col"
+              key={item._id}
             >
-              <div className='bg-bg-tint overflow-hidden'>
-                <img className="w-full h-64 object-cover object-top hover:scale-105 transition-transform duration-500" src={item.image} alt={item.name} />
+              <div className='flex h-64 items-center justify-center overflow-hidden bg-bg-tint'>
+                <img loading="lazy" decoding="async" className="h-full w-full object-cover object-[center_18%]" src={`${backendUrl}/api/doctor/${item._id}/image`} alt={item.name} />
               </div>
 
               <div className="p-5 flex flex-col flex-1">
@@ -60,6 +72,7 @@ const DoctorsList = () => {
             </motion.div>
           )
         })}
+        {!filteredDoctors.length && <p className="col-span-full rounded-xl border border-dashed border-ink/15 p-8 text-center text-sm text-muted">No doctors match this search.</p>}
       </div>
     </motion.div>
   )

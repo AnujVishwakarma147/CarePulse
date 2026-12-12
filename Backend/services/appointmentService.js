@@ -1,6 +1,6 @@
 import appointmentModel, { APPOINTMENT_STATUS } from '../models/appointmentModel.js'
 import doctorModel from '../models/doctorModel.js'
-import { getAppointmentEndTime, notifyAppointmentCompletion } from './appointmentCompletion.js'
+import { notifyAppointmentCompletion } from './appointmentCompletion.js'
 import { getPaymentDeadline } from './appointmentTiming.js'
 import { notifyAppointmentCancellation, refundAppointmentPayment } from './appointmentRefund.js'
 import { canCancelAppointment, canCompleteAppointment, canConfirmAppointment } from './appointmentRules.js'
@@ -67,11 +67,6 @@ export const completeAppointment = async ({ appointmentId, doctorId, now = Date.
     assertActorOwnsAppointment(appointment, { role: 'doctor', id: doctorId })
     if (!canCompleteAppointment(appointment)) {
         throw new AppointmentError('Only a paid, confirmed appointment can be completed', 409)
-    }
-
-    const endTime = getAppointmentEndTime(appointment.slotDate, appointment.slotTime)
-    if (!endTime || endTime > now) {
-        throw new AppointmentError('Appointment can be completed after its scheduled end time', 409)
     }
 
     const updated = await appointmentModel.findOneAndUpdate(

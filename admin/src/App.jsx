@@ -53,22 +53,22 @@ const App = () => {
         <div className='flex-1 h-[calc(100vh-73px)] overflow-y-auto overflow-x-hidden custom-scrollbar'>
           <Suspense fallback={<div className='min-h-full' />}>
           <Routes>
-            {/* Smart Default Route */}
-            <Route path='/' element={aToken ? <Navigate to="/admin-dashboard" /> : <Navigate to="/doctor-dashboard" />} />
-            <Route path='/admin-login' element={<Navigate to={aToken ? '/admin-dashboard' : '/doctor-dashboard'} replace />} />
-            <Route path='/doctor-login' element={<Navigate to={dToken ? '/doctor-dashboard' : '/admin-dashboard'} replace />} />
+            {/* Return authenticated staff to the dashboard for their active role. */}
+            <Route path='/' element={<Navigate to={aToken ? '/admin-dashboard' : '/doctor-dashboard'} replace />} />
+            <Route path='/admin-login' element={<Navigate to={aToken || dToken ? '/' : '/admin-dashboard'} replace />} />
+            <Route path='/doctor-login' element={<Navigate to={aToken || dToken ? '/' : '/doctor-dashboard'} replace />} />
             
             {/* Admin Routes */}
-            <Route path='/admin-dashboard' element={aToken ? <Dashboard /> : <Navigate to="/doctor-dashboard" replace />} />
-            <Route path='/all-appointments' element={aToken ? <AllApointments /> : <Navigate to="/doctor-dashboard" replace />} />
-            <Route path='/add-doctor' element={aToken ? <AddDoctor /> : <Navigate to="/doctor-dashboard" replace />} />
-            <Route path='/doctor-list' element={aToken ? <DoctorsList /> : <Navigate to="/doctor-dashboard" replace />} />
+            <Route path='/admin-dashboard' element={aToken ? <Dashboard /> : <Navigate to="/" replace />} />
+            <Route path='/all-appointments' element={aToken ? <AllApointments /> : <Navigate to="/" replace />} />
+            <Route path='/add-doctor' element={aToken ? <AddDoctor /> : <Navigate to="/" replace />} />
+            <Route path='/doctor-list' element={aToken ? <DoctorsList /> : <Navigate to="/" replace />} />
             <Route path='/chat' element={<Chat />} />
 
             {/* Doctor Routes */}
-            <Route path='/doctor-dashboard' element={dToken ? <DoctorDashboard /> : <Navigate to="/admin-dashboard" replace />} />
-            <Route path='/doctor-appointments' element={dToken ? <DoctorAppointments /> : <Navigate to="/admin-dashboard" replace />} />
-            <Route path='/doctor-profile' element={dToken ? <DoctorProfile /> : <Navigate to="/admin-dashboard" replace />} />
+            <Route path='/doctor-dashboard' element={dToken ? <DoctorDashboard /> : <Navigate to="/" replace />} />
+            <Route path='/doctor-appointments' element={dToken ? <DoctorAppointments /> : <Navigate to="/" replace />} />
+            <Route path='/doctor-profile' element={dToken ? <DoctorProfile /> : <Navigate to="/" replace />} />
           </Routes>
           </Suspense>
         </div>

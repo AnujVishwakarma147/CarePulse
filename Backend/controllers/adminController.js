@@ -11,6 +11,7 @@ import { hydrateAppointments } from "../services/hydrateAppointments.js"
 import { cancelAppointment as cancelAppointmentTransition } from '../services/appointmentService.js'
 import { issueAuthToken } from '../services/authToken.js'
 import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
+import { uniqueDoctorProfiles } from '../services/uniqueDoctorProfiles.js'
 
 // API for adding doctor
 const addDoctor = async (req,res)=>{
@@ -104,7 +105,8 @@ const logoutAdmin = (req, res) => {
 // API to get all doctors list for admin panel
 const allDoctors = async (req,res) =>{
     try {
-        const doctors = await doctorModel.find({}).select('-password')
+        const records = await doctorModel.find({}).select('-password -image -slots_booked -otp -otpExpiry -otpAttempts -resetNonce -tokenVersion').lean()
+        const doctors = uniqueDoctorProfiles(records)
         res.json({success:true,doctors})
     } catch (error) {
         console.log(error)

@@ -95,7 +95,14 @@ const Chat = () => {
 
   if (!token) return <div className='py-24 text-center text-muted'>Please sign in to use chat.</div>
 
-  const visibleContacts = contacts.filter(contact => `${contact.name} ${contact.subtitle || ''}`.toLowerCase().includes(search.toLowerCase()))
+  const visibleContacts = contacts
+    .filter(contact => `${contact.name} ${contact.subtitle || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((left, right) => {
+      const leftOnline = presence[`${left.role}:${left.id}`]?.online ? 1 : 0
+      const rightOnline = presence[`${right.role}:${right.id}`]?.online ? 1 : 0
+      return rightOnline - leftOnline || (right.lastMessageAt || 0) - (left.lastMessageAt || 0) || left.name.localeCompare(right.name)
+    })
+  const contactImage = contact => contact.role === 'doctor' ? `${backendUrl}/api/doctor/${contact.id}/image` : contact.image
 
   return (
     <div className='my-2 grid h-[calc(100dvh-7.5rem)] min-h-[32rem] overflow-hidden rounded-3xl border border-white/80 bg-white shadow-[0_24px_80px_-35px_rgba(8,52,46,.32)] ring-1 ring-ink/5 sm:my-5 md:grid-cols-[20rem_1fr] lg:my-8 lg:max-h-[48rem]'>
@@ -104,18 +111,19 @@ const Chat = () => {
         <div className='h-[calc(100%-9.5rem)] overflow-y-auto p-2'>
           {visibleContacts.map(contact => (
             <button key={`${contact.role}:${contact.id}`} onClick={() => openChat(contact)} className={`mb-1 flex w-full items-center gap-3 rounded-2xl p-3 text-left transition-all ${selected?.id === contact.id ? 'bg-white shadow-[0_10px_30px_-20px_rgba(8,52,46,.5)] ring-1 ring-primary/10' : 'hover:bg-white/80'}`}>
-              <span className='relative'><Avatar name={contact.name} image={contact.image} size='h-11 w-11' /><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${presence[`${contact.role}:${contact.id}`]?.online ? 'bg-emerald-500' : 'bg-slate-300'}`}/></span>
+              <span className='relative'><Avatar name={contact.name} image={contactImage(contact)} size='h-11 w-11' /><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${presence[`${contact.role}:${contact.id}`]?.online ? 'bg-emerald-500' : 'bg-slate-300'}`}/></span>
               <span className='min-w-0 flex-1'><span className='block truncate font-semibold'>{contact.name}</span><span className={`block truncate text-xs ${presence[`${contact.role}:${contact.id}`]?.online ? 'text-emerald-600' : 'text-muted'}`}>{presenceText(presence[`${contact.role}:${contact.id}`])}</span></span>
               {!!unread[`${contact.role}:${contact.id}`] && <span className='grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white'>{unread[`${contact.role}:${contact.id}`]}</span>}
             </button>
           ))}
           {!contacts.length && <p className='p-5 text-sm text-muted'>Book an appointment to chat with a doctor.</p>}
+          {!!contacts.length && !visibleContacts.length && <p className='p-5 text-sm text-muted'>No doctors match this search.</p>}
         </div>
       </aside>
 
       <section className={`${selected ? 'flex' : 'hidden md:flex'} min-h-0 flex-col bg-[#fbfdfc]`}>
         {selected ? <>
-          <header className='flex items-center gap-2 border-b border-ink/8 bg-white/90 p-3 backdrop-blur sm:gap-3 sm:p-4'><button onClick={() => { setSelected(null); selectedRef.current = null }} className='grid h-9 w-9 place-items-center rounded-full hover:bg-bg-tint md:hidden' aria-label='Back'><FiArrowLeft /></button><span className='relative'><Avatar name={selected.name} image={selected.image} size='h-11 w-11' /><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${presence[`${selected.role}:${selected.id}`]?.online ? 'bg-emerald-500' : 'bg-slate-300'}`}/></span><div className='min-w-0 flex-1'><p className='truncate font-semibold'>{selected.name}</p><p className={`truncate text-xs ${presence[`${selected.role}:${selected.id}`]?.online ? 'text-emerald-600' : 'text-muted'}`}>{presenceText(presence[`${selected.role}:${selected.id}`])}</p></div><span className='rounded-full bg-bg-tint px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-primary'>Authenticated chat</span></header>
+          <header className='flex items-center gap-2 border-b border-ink/8 bg-white/90 p-3 backdrop-blur sm:gap-3 sm:p-4'><button onClick={() => { setSelected(null); selectedRef.current = null }} className='grid h-9 w-9 place-items-center rounded-full hover:bg-bg-tint md:hidden' aria-label='Back'><FiArrowLeft /></button><span className='relative'><Avatar name={selected.name} image={contactImage(selected)} size='h-11 w-11' /><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${presence[`${selected.role}:${selected.id}`]?.online ? 'bg-emerald-500' : 'bg-slate-300'}`}/></span><div className='min-w-0 flex-1'><p className='truncate font-semibold'>{selected.name}</p><p className={`truncate text-xs ${presence[`${selected.role}:${selected.id}`]?.online ? 'text-emerald-600' : 'text-muted'}`}>{presenceText(presence[`${selected.role}:${selected.id}`])}</p></div><span className='rounded-full bg-bg-tint px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-primary'>Authenticated chat</span></header>
           <div ref={messagesRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[linear-gradient(rgba(243,247,246,.92),rgba(243,247,246,.92)),radial-gradient(circle_at_center,#146c6414_1px,transparent_1px)] bg-[size:auto,18px_18px] p-5">
             {messages.map(message => {
               const mine = message.senderRole === 'user' && message.senderId === userData?._id

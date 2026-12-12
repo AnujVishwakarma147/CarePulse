@@ -207,8 +207,21 @@ const bookAppointment = async (req,res) => {
             subject: approval.required ? `Urgent Appointment Approval - ${userData.name}` : `New Appointment Request - ${userData.name}`,
             text: `Hello Dr. ${safeDoctorData.name},\n\nYou have a new appointment request from ${userData.name} for ${slotDate} at ${slotTime}.${approval.required ? '\n\nThe appointment starts in less than 15 minutes and requires your special approval.' : ''}\n\nPlease log in to your dashboard to confirm this appointment.`
         }
-        transporter.sendMail(mailOptions).catch((emailError) => {
-            console.log("Email sending failed (but appointment booked): ", emailError.message)
+        const patientMailOptions = {
+            from: process.env.MAIL_USER,
+            to: userData.email,
+            subject: 'Appointment Request Received - CarePulse',
+            text: `Hello ${userData.name},\n\nYour appointment request with ${safeDoctorData.name} for ${slotDate} at ${slotTime} has been received. It is pending the doctor's approval. We will email you when the doctor responds; if approved, you can pay from My Appointments.\n\nCarePulse`
+        }
+        Promise.allSettled([
+            transporter.sendMail(mailOptions),
+            transporter.sendMail(patientMailOptions)
+        ]).then(results => {
+            results.forEach((result, index) => {
+                if (result.status === 'rejected') {
+                    console.error(`${index === 0 ? 'Doctor request' : 'Patient booking'} email failed:`, result.reason?.message)
+                }
+            })
         })
         
     } catch (error) {

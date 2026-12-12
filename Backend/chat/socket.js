@@ -5,6 +5,7 @@ import adminModel from '../models/adminModel.js'
 import conversationModel from './models/conversationModel.js'
 import messageModel from './models/messageModel.js'
 import { authenticateSocket } from './auth.js'
+import { uniqueDoctorProfiles } from '../services/uniqueDoctorProfiles.js'
 
 const personalRoom = (role, id) => `chat:${role}:${id}`
 const lastSeen = new Map()
@@ -69,17 +70,17 @@ const sortContactsByLatestMessage = async (actor, contacts) => {
             ? { type: 'doctor-admin', adminId: actor.id }
             : { doctorId: actor.id }
     const conversations = await conversationModel.find(conversationQuery)
-        .select('type userId doctorId adminId lastMessage lastMessageAt')
+        .select('type userId doctorId adminId lastMessageAt')
         .lean()
     const activity = new Map()
 
     for (const conversation of conversations) {
-        if (!conversation.lastMessage) continue
+        if (!conversation.lastMessageAt) continue
         const key = contactKeyForConversation(actor, conversation)
         const lastMessageAt = Number(conversation.lastMessageAt) || 0
         const current = activity.get(key)
         if (!current || lastMessageAt > current.lastMessageAt) {
-            activity.set(key, { lastMessage: conversation.lastMessage, lastMessageAt })
+            activity.set(key, { lastMessageAt })
         }
     }
 
@@ -101,8 +102,8 @@ const getContacts = async (actor) => {
             cancelled: false,
             scheduledAt: { $gte: new Date(now - COMMUNICATION_AFTER_MS), $lte: new Date(now + COMMUNICATION_BEFORE_MS) }
         })
-        const doctors = await doctorModel.find({ _id: { $in: doctorIds } }).select('name image speciality').lean()
-        contacts = doctors.map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, image: item.image, subtitle: item.speciality }))
+        const doctors = await doctorModel.find({ _id: { $in: doctorIds } }).select('name speciality degree experience fees address date').lean()
+        contacts = uniqueDoctorProfiles(doctors).map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, subtitle: item.speciality }))
     } else if (actor.role === 'doctor') {
         const now = Date.now()
         const userIds = await appointmentModel.distinct('userId', {
@@ -118,8 +119,8 @@ const getContacts = async (actor) => {
             ...users.map(item => ({ id: item._id.toString(), role: 'user', name: item.name, image: item.image, subtitle: item.email }))
         ]
     } else {
-        const doctors = await doctorModel.find({}).select('name image speciality').lean()
-        contacts = doctors.map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, image: item.image, subtitle: item.speciality }))
+        const doctors = await doctorModel.find({}).select('name speciality degree experience fees address date').lean()
+        contacts = uniqueDoctorProfiles(doctors).map(item => ({ id: item._id.toString(), role: 'doctor', name: item.name, subtitle: item.speciality }))
     }
 
     return sortContactsByLatestMessage(actor, contacts)

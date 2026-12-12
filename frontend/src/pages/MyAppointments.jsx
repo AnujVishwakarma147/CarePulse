@@ -4,6 +4,7 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import { useNavigate } from 'react-router-dom'
 import { FiCalendar, FiCheckCircle, FiClock, FiCreditCard, FiMapPin, FiUser, FiXCircle } from 'react-icons/fi'
+import DoctorImage from '../components/DoctorImage'
 
 const MyAppointment = () => {
 
@@ -143,7 +144,7 @@ const MyAppointment = () => {
       <div className='mt-4 space-y-3'>
         {appointments.map((item,index)=>(
           <div className='grid grid-cols-[4.5rem_1fr] items-center gap-x-4 gap-y-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-[0_10px_30px_-26px_rgba(8,52,46,.45)] transition-colors hover:border-primary/25 sm:grid-cols-[5.5rem_1fr_auto] sm:px-5 sm:py-4' key={item._id || index}>
-            <img className='h-18 w-18 rounded-xl bg-bg-tint object-cover object-[center_10%] sm:h-22 sm:w-22' src={item.docData.image} alt={item.docData.name} />
+            <DoctorImage doctor={item.docData} className='h-18 w-18 rounded-xl bg-bg-tint object-cover object-[center_18%] sm:h-22 sm:w-22' />
             <div className='min-w-0 self-center'>
               <h2 className='truncate font-display text-lg text-ink sm:text-xl'>{item.docData.name}</h2>
               <p className='mt-0.5 text-xs font-semibold uppercase tracking-wider text-primary'>{item.docData.speciality}</p>

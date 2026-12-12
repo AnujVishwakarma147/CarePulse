@@ -62,7 +62,7 @@ const DoctorProfile = () => {
         {/* Profile Image Card */}
         <div className='shrink-0'>
           <div className='relative w-full sm:w-64 h-auto aspect-square rounded-2xl overflow-hidden bg-primary/5 border border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)]'>
-            <img className='w-full h-full object-cover' src={profileImage ? URL.createObjectURL(profileImage) : profileData.image} alt="Doctor Profile" />
+            <img className='w-full h-full object-cover object-[center_18%]' src={profileImage ? URL.createObjectURL(profileImage) : profileData.image} alt="Doctor Profile" />
             {isEdit && (
               <label htmlFor='doctor-profile-image' className='absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/45 text-white cursor-pointer opacity-0 hover:opacity-100 transition-opacity'>
                 <FiCamera className='text-3xl' />

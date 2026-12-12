@@ -1,5 +1,5 @@
 import express from 'express'
-import { doctorList, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentComplete, appointmentCancel, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm } from '../controllers/doctorController.js'
+import { doctorList, doctorImage, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentComplete, appointmentCancel, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm } from '../controllers/doctorController.js'
 import authDoctor from '../middlewares/authDoctor.js'
 import upload from '../middlewares/multer.js'
 import { authLimiter } from '../middlewares/rateLimiter.js'
@@ -7,6 +7,7 @@ import { authLimiter } from '../middlewares/rateLimiter.js'
 const doctorRouter = express.Router()
 
 doctorRouter.get('/list', doctorList)
+doctorRouter.get('/:docId/image', doctorImage)
 doctorRouter.post('/login', authLimiter, loginDoctor)
 doctorRouter.post('/logout', logoutDoctor)
 doctorRouter.get('/appointments', authDoctor, appointmentsDoctor)

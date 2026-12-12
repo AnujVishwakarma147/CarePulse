@@ -4,6 +4,7 @@ import { AppContext } from "../context/AppContextValue";
 import { motion } from "motion/react";
 import { HiBadgeCheck } from "react-icons/hi";
 import { FiArrowRight, FiMapPin, FiStar } from "react-icons/fi";
+import DoctorImage from './DoctorImage'
 
 const container = {
   hidden: {},
@@ -53,7 +54,7 @@ const TopDoctors = () => {
             key={it._id || index}
           >
             <div className="relative aspect-[5/3.6] overflow-hidden bg-bg-tint">
-              <img className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105" src={it.image} alt="" />
+              <DoctorImage doctor={it} className="h-full w-full object-cover object-[center_18%]" alt="" />
               <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-primary-dark/70 to-transparent" />
               <div className={`absolute top-3 right-3 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isAvailable ? 'bg-white/90 text-primary-dark' : 'bg-red-50 text-red-600'}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${isAvailable ? 'bg-primary' : 'bg-red-500'}`}></span>

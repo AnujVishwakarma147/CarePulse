@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { HiBadgeCheck } from 'react-icons/hi'
 import { FiArrowRight } from 'react-icons/fi'
+import DoctorImage from './DoctorImage'
 
 const container = {
   hidden: {},
@@ -48,7 +49,7 @@ const RelatedDoctors = ({ docId, speciality }) => {
             key={index}
           >
             <div className="relative h-48 overflow-hidden bg-bg-tint">
-              <img className="h-full w-full object-cover object-[center_10%] transition-transform duration-500 group-hover:scale-105" src={it.image} alt={it.name} />
+              <DoctorImage doctor={it} className="h-full w-full object-cover object-[center_18%]" />
               <div className={`absolute top-3 right-3 flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full ${it.available !== false ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${it.available !== false ? 'bg-white' : 'bg-white/60'}`}></span>
                 {it.available !== false ? 'Available' : 'Booked'}

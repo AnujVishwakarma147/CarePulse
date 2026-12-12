@@ -80,7 +80,6 @@ Requirements: Node.js 20+, npm, and MongoDB.
 
 - Backend tests: `cd Backend; npm test`
 - Web checks: `npm run lint` and `npm run build` inside `frontend` and `admin`
-- Seed doctors: `cd Backend; npm run seed:doctors`
 
 GitHub Actions runs backend tests plus both web lint/build pipelines on pushes and pull requests.
 

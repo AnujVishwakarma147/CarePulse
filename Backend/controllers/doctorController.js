@@ -13,6 +13,8 @@ import {
 } from '../services/appointmentService.js'
 import { issueAuthToken } from '../services/authToken.js'
 import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
+import { uniqueDoctorProfiles } from '../services/uniqueDoctorProfiles.js'
+import { fileURLToPath } from 'node:url'
 
 const uploadCompressedDoctorImage = async (imagePath) => {
     const imageBuffer = await sharp(imagePath)
@@ -74,11 +76,41 @@ const changeAvailablity = async (req, res) => {
 // API to get all doctors list
 const doctorList = async (req, res) => {
     try {
-        const doctors = await doctorModel.find({}).select(['-password', '-email'])
+        // Keep directory responses small: authentication fields and appointment
+        // state are not needed by the public doctor cards.
+        const records = await doctorModel.find({}).select('-password -email -image -slots_booked -otp -otpExpiry -otpAttempts -resetNonce -tokenVersion').lean()
+        const doctors = uniqueDoctorProfiles(records)
         res.json({ success: true, doctors })
     } catch (error) {
         console.log(error)
         res.json({ success: false, message: error.message })
+    }
+}
+
+// Serve each portrait separately so directory metadata does not transfer dozens
+// of embedded base64 images before the browser needs to display them.
+const doctorImage = async (req, res) => {
+    try {
+        const doctor = await doctorModel.findById(req.params.docId).select('image').lean()
+        if (!doctor?.image) return res.sendStatus(404)
+
+        if (/^https?:\/\//i.test(doctor.image)) return res.redirect(302, doctor.image)
+
+        const localImage = doctor.image.match(/^(?:local:|.*\/)(doc\d+\.webp)$/i)
+        if (localImage) {
+            const imagePath = fileURLToPath(new URL(`../../frontend/src/assets/${localImage[1]}`, import.meta.url))
+            await fs.promises.access(imagePath)
+            return res.sendFile(imagePath, { headers: { 'Cache-Control': 'public, max-age=3600' } })
+        }
+
+        const match = doctor.image.match(/^data:(image\/[a-z0-9.+-]+)(?:;[^,]*)?;base64,([a-z0-9+/=\s]+)$/i)
+        if (!match) return res.sendStatus(404)
+
+        res.set({ 'Content-Type': match[1], 'Cache-Control': 'public, max-age=3600' })
+        return res.send(Buffer.from(match[2].replace(/\s/g, ''), 'base64'))
+    } catch (error) {
+        console.log(error)
+        return res.sendStatus(404)
     }
 }
 
@@ -266,4 +298,4 @@ const logoutDoctor = (req, res) => {
 }
 
 // Naye function 'appointmentConfirm' ko yahan export kiya hai
-export { changeAvailablity, doctorList, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm }
+export { changeAvailablity, doctorList, doctorImage, loginDoctor, logoutDoctor, appointmentsDoctor, appointmentCancel, appointmentComplete, doctorDashboard, doctorProfile, updateDoctorProfile, appointmentConfirm }

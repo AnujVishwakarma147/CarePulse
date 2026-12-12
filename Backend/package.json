@@ -9,7 +9,6 @@
     "test": "node --test",
     "start": "node server.js",
     "server": "nodemon server.js",
-    "seed:doctors": "node scripts/seedDoctors.js",
     "seed:admin": "node scripts/seedAdmin.js",
     "migrate:appointments": "node scripts/migrateAppointments.js"
   },

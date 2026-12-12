@@ -15,7 +15,8 @@ const colorClassForName = (name, email) => {
 };
 
 const Avatar = ({ name, email, image, size = 'w-9 h-9', textSize = 'text-sm', className = '' }) => {
-  const imageSrc = typeof image === 'string' ? image.trim() : '';
+  const candidateImage = typeof image === 'string' ? image.trim() : '';
+  const imageSrc = candidateImage.startsWith('local:') ? '' : candidateImage;
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -28,6 +29,8 @@ const Avatar = ({ name, email, image, size = 'w-9 h-9', textSize = 'text-sm', cl
         className={`${size} rounded-full object-cover shrink-0 ${className}`}
         src={imageSrc}
         alt={name || 'User'}
+        loading="lazy"
+        decoding="async"
         onError={() => setImageFailed(true)}
       />
     );

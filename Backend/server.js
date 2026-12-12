@@ -176,10 +176,22 @@ const runAppointmentMaintenance = async () => {
     }
 }
 
-const appointmentMaintenanceTimer = setInterval(() => {
-    void runAppointmentMaintenance()
-}, 60_000)
-appointmentMaintenanceTimer.unref()
+if (process.env.VERCEL) {
+    app.get('/api/maintenance', async (req, res) => {
+        const cronSecret = process.env.CRON_SECRET
+        if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) {
+            return res.status(401).json({ success: false, message: 'Unauthorized' })
+        }
+
+        await runAppointmentMaintenance()
+        return res.json({ success: true })
+    })
+} else {
+    const appointmentMaintenanceTimer = setInterval(() => {
+        void runAppointmentMaintenance()
+    }, 60_000)
+    appointmentMaintenanceTimer.unref()
+}
 
 
 app.use((req, res) => {
@@ -204,6 +216,8 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' })
 })
 
-httpServer.listen(port, () =>
-    console.log(`Server is running ...`)
-)
+if (!process.env.VERCEL) {
+    httpServer.listen(port, () => console.log(`Server is running on port ${port}`))
+}
+
+export default httpServer

@@ -7,6 +7,7 @@ import axios from 'axios'
 import { motion } from 'motion/react'
 import { HiBadgeCheck } from 'react-icons/hi'
 import { FiInfo, FiClock } from 'react-icons/fi'
+import DoctorImage from '../components/DoctorImage'
 
 const Appointment = () => {
   const { docId } = useParams()
@@ -130,7 +131,7 @@ const Appointment = () => {
         className='flex flex-col sm:flex-row gap-4'
       >
         <div>
-          <img className='bg-bg-tint w-full h-64 sm:w-72 sm:h-72 object-cover object-[center_10%] rounded-2xl card-shadow' src={docInfo.image} alt={docInfo.name} />
+          <DoctorImage doctor={docInfo} className='bg-bg-tint w-full h-64 sm:w-72 sm:h-72 object-cover object-[center_18%] rounded-2xl card-shadow' />
         </div>
 
         <div className='flex-1 border border-ink/5 rounded-2xl p-8 py-7 bg-white mx-2 sm:mx-0 -mt-16 sm:mt-0 card-shadow'>
