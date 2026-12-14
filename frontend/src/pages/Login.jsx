@@ -138,6 +138,12 @@ const Login = () => {
           setToken('cookie');
           toast.success("Logged in successfully");
           navigate('/');
+        } else if (data.code === 'PASSWORD_SETUP_REQUIRED') {
+          setState('Forgot');
+          setOtp("");
+          setResetToken("");
+          setResetEmail("");
+          toast.info("Verify your email to set a password for this Google account.");
         } else {
           toast.error(data.message);
         }
@@ -291,6 +297,12 @@ const Login = () => {
                 {titles[state]}
               </motion.p>
             </AnimatePresence>
+
+            {state === "Forgot" && (
+              <p className="-mt-2 text-sm text-muted">
+                Enter your account email and we’ll send a verification code so you can set a password and sign in either way.
+              </p>
+            )}
 
             {state === "Sign Up" && (
               <div className="w-full">

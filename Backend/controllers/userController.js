@@ -81,7 +81,11 @@ const loginUser = async (req, res) => {
             return res.json({ success: false, message: 'User does not exist' })
         }
         if (!user.password) {
-            return res.json({ success: false, message: 'This account uses Google Sign-In. Please log in with Google.' })
+            return res.json({
+                success: false,
+                code: 'PASSWORD_SETUP_REQUIRED',
+                message: 'This account does not have a password yet. Verify your email to set one, or continue with Google.'
+            })
         }
 
         const isMatch = await bcrypt.compare(password, user.password)
