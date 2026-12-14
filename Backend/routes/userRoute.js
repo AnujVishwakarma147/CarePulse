@@ -1,5 +1,5 @@
 import express from 'express'
-import { registerUser, loginUser, logoutUser, getProfile, updateProfile, bookAppointment, listAppointment, cancelAppointment, paymentRazorpay, verifyRazorpay } from '../controllers/userController.js'
+import { registerUser, loginUser, logoutUser, getProfile, updateProfile, setGoogleAccountPassword, bookAppointment, listAppointment, cancelAppointment, paymentRazorpay, verifyRazorpay } from '../controllers/userController.js'
 import authUser from '../middlewares/authUser.js'
 import upload from '../middlewares/multer.js'
 import { authLimiter } from '../middlewares/rateLimiter.js'
@@ -10,6 +10,7 @@ userRouter.post('/register', authLimiter, registerUser)
 userRouter.post('/login', authLimiter, loginUser)
 userRouter.post('/logout', logoutUser)
 userRouter.get('/get-profile', authUser, getProfile)
+userRouter.post('/set-google-password', authLimiter, authUser, setGoogleAccountPassword)
 userRouter.post('/update-profile', authUser, upload.single('image'), updateProfile)
 userRouter.post('/book-appointment', authUser, bookAppointment)
 userRouter.get('/appointments', authUser, listAppointment)

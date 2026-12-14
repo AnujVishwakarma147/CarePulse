@@ -12,6 +12,7 @@ import {
   FiEdit2,
   FiMail,
   FiMapPin,
+  FiLock,
   FiPhone,
   FiSearch,
   FiShield,
@@ -144,6 +145,9 @@ const MyProfile = () => {
 
   const [isEdit, setIsEdit] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [image, setImage] = useState(false);
 
   const handleProfileImage = (event) => {
@@ -281,6 +285,37 @@ const MyProfile = () => {
       toast.error(error.response?.data?.message || error.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const setGoogleAccountPassword = async (event) => {
+    event.preventDefault();
+    if (passwordSaving) return;
+    if (newPassword !== confirmNewPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    setPasswordSaving(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/user/set-google-password`,
+        { password: newPassword, confirmPassword: confirmNewPassword },
+        { headers: { token } }
+      );
+      if (!data.success) {
+        toast.error(data.message);
+        return;
+      }
+
+      toast.success(data.message);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      await loadUserProfileData();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to set a password right now");
+    } finally {
+      setPasswordSaving(false);
     }
   };
 
@@ -518,6 +553,51 @@ const MyProfile = () => {
               </ProfileRow>
             </section>
           </form>
+
+          {userData.hasGoogleSignIn && !userData.hasPassword && (
+            <form onSubmit={setGoogleAccountPassword} className="lg:col-start-2 rounded-lg border border-ink/10 bg-white p-5 card-shadow sm:p-6">
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-ink">Set an email and password sign-in</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Your Google session verifies this account, so you can add a password here without an email code.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-sm text-ink/70">
+                  New password
+                  <input
+                    className={inputClass}
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    minLength={8}
+                    required
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm text-ink/70">
+                  Confirm password
+                  <input
+                    className={inputClass}
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmNewPassword}
+                    onChange={(event) => setConfirmNewPassword(event.target.value)}
+                    minLength={8}
+                    required
+                  />
+                </label>
+              </div>
+              <p className="mt-2 text-xs text-muted">Use at least 8 characters, with a letter and a number.</p>
+              <button
+                type="submit"
+                disabled={passwordSaving}
+                className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-65"
+              >
+                <FiLock /> {passwordSaving ? "Saving..." : "Set password"}
+              </button>
+            </form>
+          )}
         </div>
       </motion.main>
     )

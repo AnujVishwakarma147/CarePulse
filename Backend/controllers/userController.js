@@ -102,14 +102,49 @@ const loginUser = async (req, res) => {
     }
 }
 
+// Let a Google-authenticated patient add password sign-in without relying on email delivery.
+const setGoogleAccountPassword = async (req, res) => {
+    try {
+        const { password, confirmPassword } = req.body
+        if (!password || password.length < 8 || !/[a-z]/i.test(password) || !/\d/.test(password)) {
+            return res.status(400).json({ success: false, message: 'Password must be at least 8 characters and include a letter and number' })
+        }
+        if (password !== confirmPassword) {
+            return res.status(400).json({ success: false, message: 'Passwords do not match' })
+        }
+
+        const user = await userModel.findById(req.userId)
+        if (!user) return res.status(404).json({ success: false, message: 'User not found' })
+        if (!user.googleId || user.password) {
+            return res.status(409).json({ success: false, message: 'Password sign-in is already set up for this account' })
+        }
+
+        user.password = await bcrypt.hash(password, 10)
+        user.tokenVersion = (user.tokenVersion || 0) + 1
+        await user.save()
+
+        const token = issueAuthToken(user, 'user', process.env.JWT_EXPIRES_IN || '7d')
+        setSessionCookie(res, 'user', token)
+        return res.json({ success: true, message: 'Password sign-in is now enabled for your account' })
+    } catch (error) {
+        console.error('Google account password setup failed:', error.message)
+        return res.status(500).json({ success: false, message: 'Unable to set a password right now' })
+    }
+}
+
 // API to get user profile data
 const getProfile = async (req, res) => {
     try {
         const userId = req.userId
-        const userData = await userModel.findById(userId).select('-password')
-        if (!userData) {
+        const userRecord = await userModel.findById(userId).select('+password')
+        if (!userRecord) {
             return res.status(404).json({ success: false, message: 'User not found' })
         }
+        const userData = userRecord.toObject()
+        userData.hasPassword = Boolean(userData.password)
+        userData.hasGoogleSignIn = Boolean(userData.googleId)
+        delete userData.password
+        delete userData.googleId
         res.json({ success: true, userData })
     } catch (error) {
         console.log(error)
@@ -514,5 +549,5 @@ const logoutUser = (req, res) => {
 export { 
     registerUser, loginUser, getProfile, updateProfile, bookAppointment,
     listAppointment, cancelAppointment, paymentRazorpay, verifyRazorpay,
-    googleAuthCallback, exchangeGoogleCode, logoutUser
+    googleAuthCallback, exchangeGoogleCode, logoutUser, setGoogleAccountPassword
 }
