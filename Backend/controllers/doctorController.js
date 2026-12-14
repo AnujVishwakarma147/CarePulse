@@ -13,6 +13,7 @@ import {
 } from '../services/appointmentService.js'
 import { issueAuthToken } from '../services/authToken.js'
 import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
+import { scheduleBackgroundTask } from '../services/backgroundTasks.js'
 import { uniqueDoctorProfiles } from '../services/uniqueDoctorProfiles.js'
 import { fileURLToPath } from 'node:url'
 
@@ -165,19 +166,16 @@ const appointmentConfirm = async (req, res) => {
 
         const { appointment: appointmentData, timing: paymentTiming } = await confirmAppointment({ appointmentId, doctorId: docId })
 
-            res.json({ success: true, message: 'Appointment confirmed successfully' })
-
-            // Send the notification in the background so the confirmation UI
-            // does not wait for the email provider.
             const mailOptions = {
                 from: process.env.MAIL_USER,
                 to: appointmentData.userData.email,
                 subject: `Appointment Confirmed - Payment Required`,
                 text: `Hello ${appointmentData.userData.name},\n\nGood news! ${appointmentData.docData.name} has confirmed your appointment on ${appointmentData.slotDate} at ${appointmentData.slotTime}.\n\nPlease complete the payment within ${paymentTiming.paymentWindowMinutes} minute${paymentTiming.paymentWindowMinutes === 1 ? '' : 's'}. Payment closes before the appointment starts; unpaid appointments are automatically cancelled.\n\nThank you,\nCarePulse`
             }
-            transporter.sendMail(mailOptions).catch((emailError) => {
+            scheduleBackgroundTask(transporter.sendMail(mailOptions).catch((emailError) => {
                 console.log("Email sending failed to user: ", emailError.message)
-            })
+            }))
+            res.json({ success: true, message: 'Appointment confirmed successfully' })
     } catch (error) {
         console.log(error)
         res.status(error.statusCode || 500).json({ success: false, message: error.message })

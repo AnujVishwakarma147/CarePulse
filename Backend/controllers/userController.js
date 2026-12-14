@@ -16,6 +16,7 @@ import { issueAuthToken } from '../services/authToken.js'
 import { toPaise, verifyRazorpaySignature } from '../services/paymentSecurity.js'
 import authExchangeModel from '../models/authExchangeModel.js'
 import { clearSessionCookie, setSessionCookie } from '../services/sessionCookie.js'
+import { scheduleBackgroundTask } from '../services/backgroundTasks.js'
 
 const transporter = nodemailer.createTransport({
     service: 'gmail',
@@ -236,10 +237,7 @@ const bookAppointment = async (req,res) => {
         const bookingMessage = approval.required
             ? 'Appointment is less than 15 minutes away. Special doctor approval requested.'
             : 'Appointment Requested. Doctor will confirm soon.'
-        res.json({success:true, message: bookingMessage})
-
-        // Email is intentionally sent in the background so the booking response
-        // is not delayed by the mail provider.
+        // Vercel must keep the function alive while these emails send.
         const mailOptions = {
             from: process.env.MAIL_USER,
             to: safeDoctorData.email,
@@ -252,7 +250,7 @@ const bookAppointment = async (req,res) => {
             subject: 'Appointment Request Received - CarePulse',
             text: `Hello ${userData.name},\n\nYour appointment request with ${safeDoctorData.name} for ${slotDate} at ${slotTime} has been received. It is pending the doctor's approval. We will email you when the doctor responds; if approved, you can pay from My Appointments.\n\nCarePulse`
         }
-        Promise.allSettled([
+        scheduleBackgroundTask(Promise.allSettled([
             transporter.sendMail(mailOptions),
             transporter.sendMail(patientMailOptions)
         ]).then(results => {
@@ -261,7 +259,8 @@ const bookAppointment = async (req,res) => {
                     console.error(`${index === 0 ? 'Doctor request' : 'Patient booking'} email failed:`, result.reason?.message)
                 }
             })
-        })
+        }))
+        res.json({success:true, message: bookingMessage})
         
     } catch (error) {
         console.log(error)
@@ -475,12 +474,11 @@ const verifyRazorpay = async (req,res) => {
             { returnDocument: 'after', runValidators: true }
         )
         if (!updated) return res.status(409).json({ success: false, message: 'Payment was already processed or appointment state changed' })
-        res.json({success:true, message:"Payment successful"})
 
             {
                 const paymentDetails = `Amount: ₹${updated.amount}\nAppointment: ${updated.slotDate} at ${updated.slotTime}\nPayment ID: ${razorpay_payment_id}`
 
-                Promise.allSettled([
+                scheduleBackgroundTask(Promise.allSettled([
                     transporter.sendMail({
                         from: process.env.MAIL_USER,
                         to: updated.userData.email,
@@ -499,8 +497,9 @@ const verifyRazorpay = async (req,res) => {
                             console.log(`${index === 0 ? 'User' : 'Doctor'} payment email failed:`, result.reason?.message)
                         }
                     })
-                })
+                }))
             }
+        res.json({success:true, message:"Payment successful"})
         
     } catch (error) {
         console.log(error)
