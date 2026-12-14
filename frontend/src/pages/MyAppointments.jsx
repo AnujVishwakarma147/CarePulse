@@ -11,6 +11,8 @@ const MyAppointment = () => {
   const {backendUrl,token, getDoctorsData, dataVersion} = useContext(AppContext)
 
   const [appointments,setAppoitments] = useState([])
+  const [appointmentsLoading, setAppointmentsLoading] = useState(true)
+  const [appointmentsError, setAppointmentsError] = useState('')
   const months = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
   const loadRazorpayScript = () => new Promise((resolve) => {
@@ -43,13 +45,21 @@ const MyAppointment = () => {
   const navigate = useNavigate()
 
   const getUserAppointments = useCallback(async () => {
+    setAppointmentsLoading(true)
+    setAppointmentsError('')
     try {
       const {data} = await axios.get(backendUrl+'/api/user/appointments',{headers:{token}})
       if(data.success){
         setAppoitments(data.appointments)
-      } 
+      } else {
+        setAppointmentsError(data.message || 'Unable to load your appointments.')
+      }
     } catch (error) {
-      toast.error(error.message)
+      const message = error.response?.data?.message || error.message || 'Unable to load your appointments.'
+      setAppointmentsError(message)
+      toast.error(message)
+    } finally {
+      setAppointmentsLoading(false)
     }
   }, [backendUrl, token])
 
@@ -64,7 +74,7 @@ const MyAppointment = () => {
         toast.error(data.message)
       }
     } catch (error) {
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
     }
   }
 
@@ -93,7 +103,7 @@ const MyAppointment = () => {
             toast.error(data.message)
           }
         } catch (error) {
-          toast.error(error.message)
+          toast.error(error.response?.data?.message || error.message)
         }
       }
     }
@@ -121,7 +131,7 @@ const MyAppointment = () => {
         toast.error(data.message)
       }
     } catch (error) {
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
     }
   }
 
@@ -142,6 +152,11 @@ const MyAppointment = () => {
         </div>
       </div>
       <div className='mt-4 space-y-3'>
+        {appointmentsLoading && !appointments.length && (
+          <div role="status" className="grid min-h-56 place-items-center rounded-3xl border border-ink/10 bg-white/70 text-sm text-muted">
+            Loading your appointments...
+          </div>
+        )}
         {appointments.map((item,index)=>(
           <div className='grid grid-cols-[4.5rem_1fr] items-center gap-x-4 gap-y-3 rounded-2xl border border-ink/10 bg-white p-4 shadow-[0_10px_30px_-26px_rgba(8,52,46,.45)] transition-colors hover:border-primary/25 sm:grid-cols-[5.5rem_1fr_auto] sm:px-5 sm:py-4' key={item._id || index}>
             <DoctorImage doctor={item.docData} className='h-18 w-18 rounded-xl bg-bg-tint object-cover object-[center_18%] sm:h-22 sm:w-22' />
@@ -164,7 +179,18 @@ const MyAppointment = () => {
             </div>
           </div>
         ))}
-        {!appointments.length && <div className='grid min-h-72 place-items-center rounded-3xl border border-dashed border-ink/15 bg-white/60 text-center'><div><span className='mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-bg-tint text-2xl text-primary'><FiUser/></span><h2 className='mt-4 font-display text-2xl text-ink'>No appointments yet</h2><p className='mt-1 text-sm text-muted'>Your booked consultations will appear here.</p></div></div>}
+        {!appointmentsLoading && appointmentsError && !appointments.length && (
+          <div role="alert" className="grid min-h-56 place-items-center rounded-3xl border border-red-200 bg-white/70 px-5 text-center">
+            <div>
+              <h2 className="font-display text-xl text-ink">Could not load appointments</h2>
+              <p className="mt-2 text-sm text-muted">{appointmentsError}</p>
+              <button type="button" onClick={getUserAppointments} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark">
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
+        {!appointmentsLoading && !appointmentsError && !appointments.length && <div className='grid min-h-72 place-items-center rounded-3xl border border-dashed border-ink/15 bg-white/60 text-center'><div><span className='mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-bg-tint text-2xl text-primary'><FiUser/></span><h2 className='mt-4 font-display text-2xl text-ink'>No appointments yet</h2><p className='mt-1 text-sm text-muted'>Your booked consultations will appear here.</p></div></div>}
       </div>
     </div>
   )

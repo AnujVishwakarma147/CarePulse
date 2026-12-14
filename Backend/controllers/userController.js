@@ -407,8 +407,13 @@ const paymentRazorpay = async (req,res) => {
         }
         
     } catch (error) {
-        console.log(error)
-        res.status(500).json({ success: false, message: 'Unable to create payment order. Please try again.' })
+        console.error('Razorpay order creation failed:', {
+            code: error?.error?.code || error?.code,
+            description: error?.error?.description || error?.message,
+            statusCode: error?.statusCode || error?.response?.status,
+            appointmentId: req.body?.appointmentId
+        })
+        res.status(502).json({ success: false, message: 'Payment could not be started. Check the Razorpay configuration or try again shortly.' })
     }
 }
 
